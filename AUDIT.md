@@ -7,18 +7,92 @@
 
 ## Status at a glance
 
-| Feature area              | Status      | Notes                                         |
-|---------------------------|-------------|-----------------------------------------------|
-| Accounts & Authentication | Done        | UC-01 sign in, UC-02 sign out, basic profile  |
-| Chat Forums               | Not started |                                               |
-| Joining Forums            | Not started |                                               |
-| Inviting People           | Not started |                                               |
-| Sharing Music in Chat     | Not started |                                               |
-| Profiles                  | Done        | UC-12 own profile, UC-13 other user profile   |
+| Feature area              | Status      | Notes                                                   |
+|---------------------------|-------------|---------------------------------------------------------|
+| Accounts & Authentication | Done        | UC-01 sign in, UC-02 sign out, basic profile            |
+| Chat Forums               | In progress | UC-03–05, UC-16, UC-17 done; genre/name filter (UC-14) pending |
+| Joining Forums            | In progress | Browse UI done; join request (UC-15) not yet implemented |
+| Inviting People           | Not started |                                                         |
+| Sharing Music in Chat     | Not started |                                                         |
+| Profiles                  | Done        | UC-12 own profile, UC-13 other user profile             |
 
 ## Completed
 
 _Reverse-chronological. Newest entries at the top of each feature area._
+
+### Chat Forums
+
+**Browse/My-Forums split, edit, delete, and visual fixes** _(2026-06-02)_
+
+- **What:** Split the single forums list into two views — `GET /Forums` ("My Forums",
+  joined/owned by the current user) and `GET /Forums/Browse` (forums the user has not yet
+  joined, with a disabled "Request to join" placeholder). Header nav updated to "My Forums"
+  for authenticated users. Forum owners can now edit name, description, max capacity, and
+  genre tags via `GET/POST /Forums/Edit/{id}`, and delete a forum via `POST /Forums/Delete/{id}`
+  (blocked if other members remain). Max capacity capped at 50; genre tag `ring-1` border
+  clipping fixed by adding `p-0.5` to the flex-wrap container. "Browse forums" CTAs on the
+  home page now route correctly.
+- **Why:** Manual testing revealed broken CTA links (`#`), a missing owner-management
+  surface, the genre-tag ring shadow being clipped, and no ceiling on forum size.
+- **Use cases:** UC-14 (partial — browse page; search/filter still pending), UC-16
+  (edit forum), UC-17 (delete forum).
+- **Key files:** `backend/Features/Forums/ForumsController.cs`,
+  `backend/Features/Forums/ForumViewModels.cs`,
+  `backend/Features/Forums/Views/Index.cshtml` (My Forums),
+  `backend/Features/Forums/Views/Browse.cshtml` (new),
+  `backend/Features/Forums/Views/Edit.cshtml` (new),
+  `backend/Features/Forums/Views/Show.cshtml`,
+  `backend/Views/Shared/_Layout.cshtml`,
+  `backend/Features/Home/Views/Index.cshtml`,
+  `FEATURES.md`, `USECASE.md`.
+- **Tests:** None added (controller-level flows; existing suite unaffected).
+- **Commits:** `2ec0c2d`.
+
+---
+
+**Real-time messaging via SignalR** _(2026-06-02)_
+
+- **What:** Users can send and receive messages in a forum chat in real time. The `ChatHub`
+  joins each connected client to a SignalR group per forum. Submitting the message form
+  invokes `SendMessage` on the hub; the hub persists to the DB and broadcasts via
+  `ReceiveMessage` to all group members. Connection loss and reconnection are surfaced
+  to the user.
+- **Use cases:** UC-05.
+- **Key files:** `backend/Features/Forums/ChatHub.cs`,
+  `backend/Features/Forums/Views/Show.cshtml` (SignalR client JS), `backend/Program.cs`
+  (hub endpoint registration).
+- **Tests:** None (SignalR integration; manual verification).
+- **Commits:** `9e90fa1`.
+
+---
+
+**Forum detail view with message history** _(2026-06-02)_
+
+- **What:** `GET /Forums/Show/{id}` loads a forum (members + messages) and renders the
+  full message thread. Access is restricted to members — non-members receive 403.
+- **Use cases:** UC-04.
+- **Key files:** `backend/Features/Forums/ForumsController.cs` (`Show`),
+  `backend/Features/Forums/ForumViewModels.cs` (`ForumDetailViewModel`, `MessageViewModel`),
+  `backend/Features/Forums/Views/Show.cshtml`.
+- **Tests:** None.
+- **Commits:** `b17c686`.
+
+---
+
+**Forum creation and listing** _(2026-06-02)_
+
+- **What:** `GET /Forums` lists all forums with member counts and genre tags. `GET/POST
+  /Forums/Create` validates and persists a new forum (name, description, max capacity, genre
+  tags) and adds the creator as an `Owner` member. Genres are seeded (Pop, Rock, Hip-Hop,
+  etc.) via `AppDbContext.OnModelCreating`.
+- **Use cases:** UC-03.
+- **Key files:** `backend/Features/Forums/ForumsController.cs`,
+  `backend/Features/Forums/ForumViewModels.cs`, `backend/Features/Forums/ForumEntities.cs`,
+  `backend/Core/Data/AppDbContext.cs`, `backend/Features/Forums/Views/Create.cshtml`.
+- **Tests:** None.
+- **Commits:** `e97f879`.
+
+---
 
 ### Profiles
 
@@ -41,6 +115,8 @@ _Reverse-chronological. Newest entries at the top of each feature area._
   for both use cases; full suite 32/32.
 - **Commits:** `368f207`.
 
+---
+
 ### Accounts & Authentication
 
 **Spotify OAuth fixes — redirect URI & one-time authorization** _(2026-06-02)_
@@ -60,6 +136,8 @@ _Reverse-chronological. Newest entries at the top of each feature area._
 - **Tests:** Added `Login_WithShowDialog_SetsShowDialogItemOnProperties`; full
   auth suite green (13 tests).
 - **Commits:** `1ec30c4` (fix), `3c6f73c` (`show_dialog` test).
+
+---
 
 **Sign in with Spotify & sign out** _(2026-06-02)_
 
@@ -81,12 +159,17 @@ _Reverse-chronological. Newest entries at the top of each feature area._
 _Seeded from FEATURES.md; tick items as they ship._
 
 - [x] Accounts & Authentication — sign in, basic profile storage, sign out
-- [ ] Chat Forums — create forum (name, description, max capacity, genre tags),
-      open forum & view messages, real-time messaging via SignalR
-- [ ] Joining Forums — browse by name/genre, request to join
-- [ ] Inviting People — shareable invite link/code, join via link, member list
-- [ ] Sharing Music in Chat — in-chat song search, post song to thread, embedded
-      Spotify player playback
+- [ ] Chat Forums
+  - [x] Create forum (name, description, max capacity up to 50, genre tags) — UC-03
+  - [x] Open forum & view messages — UC-04
+  - [x] Real-time messaging via SignalR — UC-05
+  - [x] Edit forum (name, description, capacity, genres) — UC-16
+  - [x] Delete forum (owner only, sole member) — UC-17
+  - [ ] Browse/filter forums by name or genre — UC-14 (browse page done; search/filter not yet)
+- [ ] Joining Forums
+  - [ ] Request to join a forum — UC-15 (Browse UI exists; backend not implemented)
+- [ ] Inviting People — shareable invite link/code, join via link, member list (UC-06, UC-07, UC-08)
+- [ ] Sharing Music in Chat — in-chat song search, post song, embedded Spotify player (UC-09, UC-10, UC-11)
 - [x] Profiles — own profile (now-playing, top artists, top tracks), other user profile (limited: avatar only)
 
 ## Known gaps & follow-ups
@@ -99,3 +182,8 @@ _Seeded from FEATURES.md; tick items as they ship._
 - **Existing sessions won't have a stored access token** — users signed in before
   `368f207` must sign out and back in before their profile page can fetch live
   Spotify data.
+- Chat Forums has no automated tests — the controller logic (create, edit, delete,
+  membership checks) is untested; consider adding unit tests before the feature is
+  marked Done.
+- Browse page (UC-14) shows joinable forums but has no name/genre filter yet.
+- "Request to join" button on Browse is a disabled placeholder; UC-15 backend not implemented.
