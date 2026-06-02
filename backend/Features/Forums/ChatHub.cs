@@ -40,9 +40,10 @@ public class ChatHub(AppDbContext db, UserManager<ApplicationUser> userManager) 
         await Clients.Group(GroupName(forumId)).SendAsync("ReceiveMessage", new
         {
             id = message.Id,
+            senderId = userId,
             senderDisplayName = user?.DisplayName ?? user?.UserName ?? "Unknown",
             content = message.Content,
-            createdAt = message.CreatedAt.ToString("MMM d, yyyy h:mm tt"),
+            createdAt = message.CreatedAt.ToString("h:mm tt"),
         });
     }
 

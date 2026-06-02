@@ -29,7 +29,7 @@
                 <div class="flex shrink-0 items-center gap-3 pt-1">
                     <a asp-action="Edit" asp-route-id="@Model.Id"
                        class="text-sm text-ink-400 transition hover:text-fog">Edit</a>
-                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="inline">
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="inline-flex items-center">
                         @Html.AntiForgeryToken()
                         <button type="submit"
                                 class="text-sm text-flame-500/70 transition hover:text-flame-400"
@@ -78,31 +78,45 @@
 
     @* Messages *@
     <div class="mt-8">
-        <h2 class="mb-4 text-lg font-semibold text-paper">Messages</h2>
-
-        <div id="messages-list" class="flex flex-col gap-3">
+        <div id="messages-list" class="flex max-h-[60vh] flex-col gap-2 overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 p-4">
             @if (Model.Messages.Count == 0)
             {
-                <div data-empty="true" class="rounded-2xl border border-ink-700 bg-ink-900 p-8 text-center">
-                    <p class="text-fog">No messages yet.</p>
+                <div data-empty="true" class="py-8 text-center">
+                    <p class="text-fog">No messages yet. Say something!</p>
                 </div>
             }
             else
             {
                 @foreach (var message in Model.Messages)
                 {
-                    <div class="rounded-xl border border-ink-700 bg-ink-900 p-4">
-                        <div class="flex items-baseline gap-2">
-                            <span class="font-semibold text-teal-500">@message.SenderDisplayName</span>
-                            <span class="text-xs text-ink-400">@message.CreatedAt.ToString("MMM d, yyyy h:mm tt")</span>
+                    if (message.SenderId == Model.CurrentUserId)
+                    {
+                        @* Own message — right aligned *@
+                        <div class="flex justify-end">
+                            <div class="max-w-xs lg:max-w-md">
+                                <div class="rounded-2xl rounded-br-sm bg-teal-500 px-4 py-2.5">
+                                    <p class="text-sm text-ink-950">@message.Content</p>
+                                </div>
+                                <p class="mt-1 text-right text-xs text-ink-400">@message.CreatedAt.ToString("h:mm tt")</p>
+                            </div>
                         </div>
-                        <p class="mt-1 text-fog">@message.Content</p>
-                    </div>
+                    }
+                    else
+                    {
+                        @* Other's message — left aligned *@
+                        <div class="flex flex-col items-start">
+                            <span class="mb-1 ml-1 text-xs font-semibold text-teal-500">@message.SenderDisplayName</span>
+                            <div class="max-w-xs rounded-2xl rounded-bl-sm bg-ink-800 px-4 py-2.5 lg:max-w-md">
+                                <p class="text-sm text-fog">@message.Content</p>
+                                <p class="mt-1 text-xs text-ink-400">@message.CreatedAt.ToString("h:mm tt")</p>
+                            </div>
+                        </div>
+                    }
                 }
             }
         </div>
 
-        <form id="send-form" class="mt-6 flex gap-3" novalidate>
+        <form id="send-form" class="mt-4 flex gap-3" novalidate>
             <input id="message-input" type="text"
                    placeholder="Say something…"
                    maxlength="2000"
@@ -128,8 +142,12 @@
 <script src="https://unpkg.com/@@microsoft/signalr@@latest/dist/browser/signalr.min.js"></script>
 <script>
     const forumId = @Model.Id;
+    const currentUserId = "@Model.CurrentUserId";
     const messagesEl = document.getElementById("messages-list");
     const statusEl = document.getElementById("connection-status");
+
+    // Scroll to bottom on load
+    messagesEl.scrollTop = messagesEl.scrollHeight;
 
     const connection = new signalR.HubConnectionBuilder()
         .withUrl("/hubs/chat")
@@ -184,14 +202,27 @@
         const noMessages = messagesEl.querySelector("[data-empty]");
         if (noMessages) noMessages.remove();
 
+        const isOwn = msg.senderId === currentUserId;
         const div = document.createElement("div");
-        div.className = "rounded-xl border border-ink-700 bg-ink-900 p-4";
-        div.innerHTML = `
-            <div class="flex items-baseline gap-2">
-                <span class="font-semibold text-teal-500">${escHtml(msg.senderDisplayName)}</span>
-                <span class="text-xs text-ink-400">${escHtml(msg.createdAt)}</span>
-            </div>
-            <p class="mt-1 text-fog">${escHtml(msg.content)}</p>`;
+
+        if (isOwn) {
+            div.className = "flex justify-end";
+            div.innerHTML = `
+                <div class="max-w-xs lg:max-w-md">
+                    <div class="rounded-2xl rounded-br-sm bg-teal-500 px-4 py-2.5">
+                        <p class="text-sm text-ink-950">${escHtml(msg.content)}</p>
+                    </div>
+                    <p class="mt-1 text-right text-xs text-ink-400">${escHtml(msg.createdAt)}</p>
+                </div>`;
+        } else {
+            div.className = "flex flex-col items-start";
+            div.innerHTML = `
+                <span class="mb-1 ml-1 text-xs font-semibold text-teal-500">${escHtml(msg.senderDisplayName)}</span>
+                <div class="max-w-xs rounded-2xl rounded-bl-sm bg-ink-800 px-4 py-2.5 lg:max-w-md">
+                    <p class="text-sm text-fog">${escHtml(msg.content)}</p>
+                    <p class="mt-1 text-xs text-ink-400">${escHtml(msg.createdAt)}</p>
+                </div>`;
+        }
         messagesEl.appendChild(div);
     }
 

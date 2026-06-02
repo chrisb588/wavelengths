@@ -44,9 +44,7 @@ public class ForumsController(
     {
         var userId = userManager.GetUserId(User)!;
 
-        var query = db.Forums
-            .AsNoTracking()
-            .Where(f => !f.Members.Any(m => m.UserId == userId));
+        var query = db.Forums.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(name))
             query = query.Where(f => f.Name.Contains(name));
@@ -64,17 +62,21 @@ public class ForumsController(
                 MaxCapacity = f.MaxCapacity,
                 GenreNames = f.ForumGenres.Select(fg => fg.Genre.Name).ToList(),
                 CreatedAt = f.CreatedAt,
-                IsOwner = false,
+                IsOwner = f.OwnerId == userId,
+                IsJoined = f.Members.Any(m => m.UserId == userId),
                 HasPendingRequest = f.JoinRequests
                     .Any(jr => jr.UserId == userId && jr.Status == JoinRequestStatus.Pending),
             })
             .ToListAsync();
 
+        // Unjoined forums first, then joined
+        var sorted = forums.OrderBy(f => f.IsJoined).ThenBy(f => f.Name).ToList();
+
         var genres = await db.Genres.AsNoTracking().OrderBy(g => g.Name).ToListAsync();
 
         return View(new BrowseForumsViewModel
         {
-            Forums = forums,
+            Forums = sorted,
             Genres = genres,
             SearchName = name,
             SelectedGenreId = genreId,
@@ -370,22 +372,54 @@ public class ForumsController(
         if (forum is null) return NotFound();
         if (!forum.Members.Any(m => m.UserId == userId)) return Forbid();
 
+        var currentUserId = userManager.GetUserId(User)!;
+
         return View(new MembersViewModel
         {
             ForumId = id,
             ForumName = forum.Name,
+            IsCurrentUserOwner = forum.OwnerId == currentUserId,
             Members = forum.Members
                 .OrderBy(m => m.Role)
                 .ThenBy(m => m.JoinedAt)
                 .Select(m => new MemberViewModel
                 {
                     UserId = m.UserId,
+                    UserName = m.User.UserName ?? string.Empty,
                     DisplayName = m.User.DisplayName ?? m.User.UserName ?? "Unknown",
                     Role = m.Role,
                     JoinedAt = m.JoinedAt,
                 })
                 .ToList(),
         });
+    }
+
+    // POST /Forums/RemoveMember/{forumId}?userId={userId}
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveMember(int forumId, string userId)
+    {
+        var currentUserId = userManager.GetUserId(User)!;
+
+        var forum = await db.Forums.FirstOrDefaultAsync(f => f.Id == forumId);
+        if (forum is null) return NotFound();
+        if (forum.OwnerId != currentUserId) return Forbid();
+
+        if (userId == currentUserId)
+        {
+            TempData["Error"] = "You cannot remove yourself from the forum.";
+            return RedirectToAction(nameof(Members), new { id = forumId });
+        }
+
+        var member = await db.ForumMembers
+            .FirstOrDefaultAsync(m => m.ForumId == forumId && m.UserId == userId);
+
+        if (member is not null)
+        {
+            db.ForumMembers.Remove(member);
+            await db.SaveChangesAsync();
+        }
+
+        return RedirectToAction(nameof(Members), new { id = forumId });
     }
 
     // GET /Forums/Create
@@ -472,6 +506,7 @@ public class ForumsController(
                 .Select(m => new MessageViewModel
                 {
                     Id = m.Id,
+                    SenderId = m.SenderId,
                     SenderDisplayName = m.Sender.DisplayName ?? m.Sender.UserName ?? "Unknown",
                     Content = m.Content ?? string.Empty,
                     CreatedAt = m.CreatedAt,
@@ -480,6 +515,7 @@ public class ForumsController(
             CreatedAt = forum.CreatedAt,
             IsOwner = isOwner,
             PendingRequestCount = pendingCount,
+            CurrentUserId = userId,
         });
     }
 

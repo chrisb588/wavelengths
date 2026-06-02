@@ -15,22 +15,43 @@
         <p class="mt-1 text-sm text-ink-400">@Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s")</p>
     </div>
 
+    @if (TempData["Error"] is string error)
+    {
+        <div class="mb-6 rounded-xl border border-flame-500/40 bg-flame-500/10 px-4 py-3 text-sm text-flame-400">
+            @error
+        </div>
+    }
+
     <div class="rounded-2xl border border-ink-700 bg-ink-900 overflow-hidden">
         @foreach (var (member, i) in Model.Members.Select((m, i) => (m, i)))
         {
             <div class="@(i > 0 ? "border-t border-ink-800" : "") flex items-center justify-between px-5 py-4">
-                <a asp-controller="Profiles" asp-action="Show" asp-route-id="@member.UserId"
-                   class="font-medium text-fog transition hover:text-paper">
+                <a asp-controller="Profiles" asp-action="Show" asp-route-id="@member.UserName"
+                   class="font-medium text-fog transition hover:text-teal-400">
                     @member.DisplayName
                 </a>
-                @if (member.Role == Wavelengths.Features.Forums.MemberRole.Owner)
-                {
-                    <span class="rounded-full bg-teal-500/15 px-3 py-1 text-xs font-medium text-teal-400">Owner</span>
-                }
-                else
-                {
-                    <span class="text-xs text-ink-400">Joined @member.JoinedAt.ToString("MMM d, yyyy")</span>
-                }
+                <div class="flex items-center gap-3">
+                    @if (member.Role == Wavelengths.Features.Forums.MemberRole.Owner)
+                    {
+                        <span class="rounded-full bg-teal-500/15 px-3 py-1 text-xs font-medium text-teal-400">Owner</span>
+                    }
+                    else
+                    {
+                        <span class="text-xs text-ink-400">Joined @member.JoinedAt.ToString("MMM d, yyyy")</span>
+                        @if (Model.IsCurrentUserOwner)
+                        {
+                            <form asp-action="RemoveMember" asp-route-forumId="@Model.ForumId" method="post" class="inline-flex items-center">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="userId" value="@member.UserId" />
+                                <button type="submit"
+                                        class="text-xs text-flame-500/60 transition hover:text-flame-400"
+                                        onclick="return confirm('Remove @member.DisplayName from this forum?')">
+                                    Remove
+                                </button>
+                            </form>
+                        }
+                    }
+                </div>
             </div>
         }
     </div>

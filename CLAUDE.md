@@ -64,3 +64,7 @@ dotnet ef database update
 - Spotify OAuth is registered in `Program.cs` only when credentials are present,
   so the app runs without secrets during local dev.
 - See `SETUP.md` for first-time setup (tools, secrets, database).
+
+## Git
+
+- **Never run `git push` unless the user explicitly asks.**

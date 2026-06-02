@@ -12,6 +12,7 @@ public class ForumSummaryViewModel
     public IReadOnlyList<string> GenreNames { get; init; } = [];
     public DateTime CreatedAt { get; init; }
     public bool IsOwner { get; init; }
+    public bool IsJoined { get; init; }
     public int PendingRequestCount { get; init; }
     public bool HasPendingRequest { get; init; }
 }
@@ -68,11 +69,13 @@ public class ForumDetailViewModel
     public DateTime CreatedAt { get; init; }
     public bool IsOwner { get; init; }
     public int PendingRequestCount { get; init; }
+    public string CurrentUserId { get; init; } = string.Empty;
 }
 
 public class MessageViewModel
 {
     public int Id { get; init; }
+    public string SenderId { get; init; } = string.Empty;
     public required string SenderDisplayName { get; init; }
     public required string Content { get; init; }
     public DateTime CreatedAt { get; init; }
@@ -83,11 +86,13 @@ public class MembersViewModel
     public int ForumId { get; init; }
     public required string ForumName { get; init; }
     public IReadOnlyList<MemberViewModel> Members { get; init; } = [];
+    public bool IsCurrentUserOwner { get; init; }
 }
 
 public class MemberViewModel
 {
     public string UserId { get; init; } = string.Empty;
+    public string UserName { get; init; } = string.Empty;
     public required string DisplayName { get; init; }
     public MemberRole Role { get; init; }
     public DateTime JoinedAt { get; init; }

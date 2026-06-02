@@ -104,7 +104,7 @@ public class ForumsJoinInviteTests
     // --- Expected behavior ---
 
     [Fact]
-    public async Task Browse_WhenCalled_ShowsOnlyNonJoinedForums()
+    public async Task Browse_WhenCalled_ShowsAllForumsWithUnjoinedFirst()
     {
         // Arrange
         using var database = new SqliteInMemoryDatabase();
@@ -136,11 +136,14 @@ public class ForumsJoinInviteTests
         var controller = BuildController(act, "user-1");
         var result = await controller.Browse(null, null);
 
-        // Assert — only Browse Forum appears, not Joined Forum
+        // Assert — both forums are returned; unjoined forum comes first
         var view = Assert.IsType<ViewResult>(result);
         var vm = Assert.IsType<BrowseForumsViewModel>(view.Model);
-        Assert.Single(vm.Forums);
+        Assert.Equal(2, vm.Forums.Count);
+        Assert.False(vm.Forums[0].IsJoined);  // unjoined first
+        Assert.True(vm.Forums[1].IsJoined);   // joined last
         Assert.Equal("Browse Forum", vm.Forums[0].Name);
+        Assert.Equal("Joined Forum", vm.Forums[1].Name);
     }
 
     [Fact]

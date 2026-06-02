@@ -231,6 +231,22 @@
 
 ---
 
+## UC-18: Remove a Member from a Forum
+
+- **Actors:** User (forum owner)
+- **Goal:** Let the owner remove a non-owner member from the forum.
+- **Preconditions:** The user is signed in and is the owner of the forum.
+- **Main Flow:**
+  1. The owner opens the member list.
+  2. The owner clicks "Remove" next to a member.
+  3. The app removes the member from the forum.
+  4. The app reloads the member list.
+- **Exceptions:**
+  - The owner tries to remove themselves, so the app rejects the action.
+  - The target user is not a member, so nothing changes.
+
+---
+
 ## UC-15: Request to Join a Forum
 - **Actors:** User, forum owner
 - **Goal:** Let the user ask to join a forum found while browsing.
