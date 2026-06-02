@@ -30,20 +30,31 @@ public class ForumsController(
                 GenreNames = f.ForumGenres.Select(fg => fg.Genre.Name).ToList(),
                 CreatedAt = f.CreatedAt,
                 IsOwner = f.OwnerId == userId,
+                PendingRequestCount = f.OwnerId == userId
+                    ? f.JoinRequests.Count(jr => jr.Status == JoinRequestStatus.Pending)
+                    : 0,
             })
             .ToListAsync();
 
         return View(forums);
     }
 
-    // GET /Forums/Browse — all forums the current user has not joined
-    public async Task<IActionResult> Browse()
+    // GET /Forums/Browse?name=&genreId=
+    public async Task<IActionResult> Browse(string? name, int? genreId)
     {
         var userId = userManager.GetUserId(User)!;
 
-        var forums = await db.Forums
+        var query = db.Forums
             .AsNoTracking()
-            .Where(f => !f.Members.Any(m => m.UserId == userId))
+            .Where(f => !f.Members.Any(m => m.UserId == userId));
+
+        if (!string.IsNullOrWhiteSpace(name))
+            query = query.Where(f => f.Name.Contains(name));
+
+        if (genreId.HasValue)
+            query = query.Where(f => f.ForumGenres.Any(fg => fg.GenreId == genreId.Value));
+
+        var forums = await query
             .Select(f => new ForumSummaryViewModel
             {
                 Id = f.Id,
@@ -54,10 +65,327 @@ public class ForumsController(
                 GenreNames = f.ForumGenres.Select(fg => fg.Genre.Name).ToList(),
                 CreatedAt = f.CreatedAt,
                 IsOwner = false,
+                HasPendingRequest = f.JoinRequests
+                    .Any(jr => jr.UserId == userId && jr.Status == JoinRequestStatus.Pending),
             })
             .ToListAsync();
 
-        return View(forums);
+        var genres = await db.Genres.AsNoTracking().OrderBy(g => g.Name).ToListAsync();
+
+        return View(new BrowseForumsViewModel
+        {
+            Forums = forums,
+            Genres = genres,
+            SearchName = name,
+            SelectedGenreId = genreId,
+        });
+    }
+
+    // POST /Forums/RequestJoin/{id}
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestJoin(int id)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var forum = await db.Forums
+            .Include(f => f.Members)
+            .FirstOrDefaultAsync(f => f.Id == id);
+
+        if (forum is null) return NotFound();
+
+        if (forum.Members.Any(m => m.UserId == userId))
+            return RedirectToAction(nameof(Show), new { id });
+
+        if (forum.Members.Count >= forum.MaxCapacity)
+        {
+            TempData["Error"] = "This forum has reached its maximum capacity.";
+            return RedirectToAction(nameof(Browse));
+        }
+
+        var hasPending = await db.JoinRequests.AnyAsync(jr =>
+            jr.ForumId == id && jr.UserId == userId && jr.Status == JoinRequestStatus.Pending);
+
+        if (hasPending)
+        {
+            TempData["Info"] = "Your request is already pending approval.";
+            return RedirectToAction(nameof(Browse));
+        }
+
+        db.JoinRequests.Add(new JoinRequest
+        {
+            ForumId = id,
+            UserId = userId,
+            Status = JoinRequestStatus.Pending,
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+
+        TempData["Success"] = "Your join request has been sent.";
+        return RedirectToAction(nameof(Browse));
+    }
+
+    // GET /Forums/PendingRequests/{id}
+    public async Task<IActionResult> PendingRequests(int id)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var forum = await db.Forums
+            .AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == id);
+
+        if (forum is null) return NotFound();
+        if (forum.OwnerId != userId) return Forbid();
+
+        var requests = await db.JoinRequests
+            .AsNoTracking()
+            .Include(jr => jr.User)
+            .Where(jr => jr.ForumId == id && jr.Status == JoinRequestStatus.Pending)
+            .OrderBy(jr => jr.CreatedAt)
+            .Select(jr => new JoinRequestItemViewModel
+            {
+                Id = jr.Id,
+                UserId = jr.UserId,
+                UserDisplayName = jr.User.DisplayName ?? jr.User.UserName ?? "Unknown",
+                CreatedAt = jr.CreatedAt,
+            })
+            .ToListAsync();
+
+        return View(new PendingRequestsViewModel
+        {
+            ForumId = id,
+            ForumName = forum.Name,
+            Requests = requests,
+        });
+    }
+
+    // POST /Forums/ApproveRequest/{requestId}
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveRequest(int requestId)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var request = await db.JoinRequests
+            .Include(jr => jr.Forum).ThenInclude(f => f.Members)
+            .FirstOrDefaultAsync(jr => jr.Id == requestId);
+
+        if (request is null) return NotFound();
+        if (request.Forum.OwnerId != userId) return Forbid();
+        if (request.Status != JoinRequestStatus.Pending)
+            return RedirectToAction(nameof(PendingRequests), new { id = request.ForumId });
+
+        if (request.Forum.Members.Count >= request.Forum.MaxCapacity)
+        {
+            TempData["Error"] = "Cannot approve: this forum has reached its maximum capacity.";
+            return RedirectToAction(nameof(PendingRequests), new { id = request.ForumId });
+        }
+
+        request.Status = JoinRequestStatus.Approved;
+        db.ForumMembers.Add(new ForumMember
+        {
+            ForumId = request.ForumId,
+            UserId = request.UserId,
+            Role = MemberRole.Member,
+            JoinedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+
+        return RedirectToAction(nameof(PendingRequests), new { id = request.ForumId });
+    }
+
+    // POST /Forums/DeclineRequest/{requestId}
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeclineRequest(int requestId)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var request = await db.JoinRequests
+            .Include(jr => jr.Forum)
+            .FirstOrDefaultAsync(jr => jr.Id == requestId);
+
+        if (request is null) return NotFound();
+        if (request.Forum.OwnerId != userId) return Forbid();
+        if (request.Status != JoinRequestStatus.Pending)
+            return RedirectToAction(nameof(PendingRequests), new { id = request.ForumId });
+
+        request.Status = JoinRequestStatus.Declined;
+        await db.SaveChangesAsync();
+
+        return RedirectToAction(nameof(PendingRequests), new { id = request.ForumId });
+    }
+
+    // GET /Forums/Invite/{id} — any member can view/share invite
+    public async Task<IActionResult> Invite(int id)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var forum = await db.Forums
+            .Include(f => f.Members)
+            .Include(f => f.Invites)
+            .FirstOrDefaultAsync(f => f.Id == id);
+
+        if (forum is null) return NotFound();
+        if (!forum.Members.Any(m => m.UserId == userId)) return Forbid();
+
+        var invite = forum.Invites
+            .FirstOrDefault(i => i.ExpiresAt == null || i.ExpiresAt > DateTime.UtcNow);
+
+        if (invite is null)
+        {
+            invite = new Invite
+            {
+                ForumId = id,
+                Code = GenerateInviteCode(),
+                CreatedAt = DateTime.UtcNow,
+            };
+            db.Invites.Add(invite);
+            await db.SaveChangesAsync();
+        }
+
+        return View(new InviteViewModel
+        {
+            ForumId = id,
+            ForumName = forum.Name,
+            Code = invite.Code,
+            InviteUrl = Url.Action("Join", "Forums", new { code = invite.Code }, Request.Scheme)!,
+            ExpiresAt = invite.ExpiresAt,
+            IsOwner = forum.OwnerId == userId,
+        });
+    }
+
+    // POST /Forums/RegenerateInvite/{id} — owner only
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegenerateInvite(int id)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var forum = await db.Forums
+            .Include(f => f.Invites)
+            .FirstOrDefaultAsync(f => f.Id == id);
+
+        if (forum is null) return NotFound();
+        if (forum.OwnerId != userId) return Forbid();
+
+        db.Invites.RemoveRange(forum.Invites);
+        db.Invites.Add(new Invite
+        {
+            ForumId = id,
+            Code = GenerateInviteCode(),
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Invite), new { id });
+    }
+
+    // GET /Forums/Join/{code} — confirmation page
+    [HttpGet("Forums/Join/{code}")]
+    public async Task<IActionResult> Join(string code)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var invite = await db.Invites
+            .AsNoTracking()
+            .Include(i => i.Forum).ThenInclude(f => f.Members)
+            .Include(i => i.Forum).ThenInclude(f => f.ForumGenres).ThenInclude(fg => fg.Genre)
+            .FirstOrDefaultAsync(i => i.Code == code);
+
+        if (invite is null || (invite.ExpiresAt.HasValue && invite.ExpiresAt < DateTime.UtcNow))
+            return View("JoinResult", new JoinResultViewModel
+            {
+                Success = false,
+                Message = "This invite link is invalid or has expired.",
+            });
+
+        if (invite.Forum.Members.Any(m => m.UserId == userId))
+            return RedirectToAction(nameof(Show), new { id = invite.ForumId });
+
+        if (invite.Forum.Members.Count >= invite.Forum.MaxCapacity)
+            return View("JoinResult", new JoinResultViewModel
+            {
+                Success = false,
+                Message = "This forum has reached its maximum capacity.",
+            });
+
+        return View(new JoinConfirmViewModel
+        {
+            Code = code,
+            ForumName = invite.Forum.Name,
+            MemberCount = invite.Forum.Members.Count,
+            MaxCapacity = invite.Forum.MaxCapacity,
+            GenreNames = invite.Forum.ForumGenres.Select(fg => fg.Genre.Name).ToList(),
+        });
+    }
+
+    // POST /Forums/Join/{code} — actually joins
+    [HttpPost("Forums/Join/{code}")]
+    [ActionName("Join")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> JoinPost(string code)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var invite = await db.Invites
+            .Include(i => i.Forum).ThenInclude(f => f.Members)
+            .FirstOrDefaultAsync(i => i.Code == code);
+
+        if (invite is null || (invite.ExpiresAt.HasValue && invite.ExpiresAt < DateTime.UtcNow))
+            return View("JoinResult", new JoinResultViewModel
+            {
+                Success = false,
+                Message = "This invite link is invalid or has expired.",
+            });
+
+        if (invite.Forum.Members.Any(m => m.UserId == userId))
+            return RedirectToAction(nameof(Show), new { id = invite.ForumId });
+
+        if (invite.Forum.Members.Count >= invite.Forum.MaxCapacity)
+            return View("JoinResult", new JoinResultViewModel
+            {
+                Success = false,
+                Message = "This forum has reached its maximum capacity.",
+            });
+
+        db.ForumMembers.Add(new ForumMember
+        {
+            ForumId = invite.ForumId,
+            UserId = userId,
+            Role = MemberRole.Member,
+            JoinedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Show), new { id = invite.ForumId });
+    }
+
+    // GET /Forums/Members/{id}
+    public async Task<IActionResult> Members(int id)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var forum = await db.Forums
+            .AsNoTracking()
+            .Include(f => f.Members).ThenInclude(m => m.User)
+            .FirstOrDefaultAsync(f => f.Id == id);
+
+        if (forum is null) return NotFound();
+        if (!forum.Members.Any(m => m.UserId == userId)) return Forbid();
+
+        return View(new MembersViewModel
+        {
+            ForumId = id,
+            ForumName = forum.Name,
+            Members = forum.Members
+                .OrderBy(m => m.Role)
+                .ThenBy(m => m.JoinedAt)
+                .Select(m => new MemberViewModel
+                {
+                    UserId = m.UserId,
+                    DisplayName = m.User.DisplayName ?? m.User.UserName ?? "Unknown",
+                    Role = m.Role,
+                    JoinedAt = m.JoinedAt,
+                })
+                .ToList(),
+        });
     }
 
     // GET /Forums/Create
@@ -123,10 +451,15 @@ public class ForumsController(
         if (forum is null) return NotFound();
 
         var userId = userManager.GetUserId(User)!;
-        var isMember = forum.Members.Any(m => m.UserId == userId);
-        if (!isMember) return Forbid();
+        if (!forum.Members.Any(m => m.UserId == userId)) return Forbid();
 
-        var vm = new ForumDetailViewModel
+        var isOwner = forum.OwnerId == userId;
+        var pendingCount = isOwner
+            ? await db.JoinRequests.CountAsync(jr =>
+                jr.ForumId == id && jr.Status == JoinRequestStatus.Pending)
+            : 0;
+
+        return View(new ForumDetailViewModel
         {
             Id = forum.Id,
             Name = forum.Name,
@@ -145,10 +478,9 @@ public class ForumsController(
                 })
                 .ToList(),
             CreatedAt = forum.CreatedAt,
-            IsOwner = forum.OwnerId == userId,
-        };
-
-        return View(vm);
+            IsOwner = isOwner,
+            PendingRequestCount = pendingCount,
+        });
     }
 
     // GET /Forums/Edit/{id}
@@ -242,4 +574,6 @@ public class ForumsController(
         await db.SaveChangesAsync();
         return RedirectToAction(nameof(Index));
     }
+
+    private static string GenerateInviteCode() => Guid.NewGuid().ToString("N");
 }

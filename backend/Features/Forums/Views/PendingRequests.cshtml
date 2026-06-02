@@ -1,0 +1,64 @@
+@model Wavelengths.Features.Forums.PendingRequestsViewModel
+@{
+    ViewData["Title"] = $"Pending Requests — {Model.ForumName}";
+}
+
+<section class="mx-auto max-w-2xl px-6 py-12">
+    <a asp-action="Show" asp-route-id="@Model.ForumId"
+       class="mb-6 inline-flex items-center gap-1 text-sm text-ink-400 transition hover:text-fog">
+        &#8592; Back to @Model.ForumName
+    </a>
+
+    <div class="mb-8">
+        <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Forum</p>
+        <h1 class="mt-1 text-3xl font-bold tracking-tight text-paper">Pending Requests</h1>
+        <p class="mt-1 text-sm text-ink-400">@Model.Requests.Count pending request@(Model.Requests.Count == 1 ? "" : "s")</p>
+    </div>
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="mb-6 rounded-xl border border-flame-500/40 bg-flame-500/10 px-4 py-3 text-sm text-flame-400">
+            @error
+        </div>
+    }
+
+    @if (Model.Requests.Count == 0)
+    {
+        <div class="rounded-2xl border border-ink-700 bg-ink-900 p-12 text-center">
+            <p class="text-fog">No pending requests.</p>
+        </div>
+    }
+    else
+    {
+        <div class="rounded-2xl border border-ink-700 bg-ink-900 overflow-hidden">
+            @foreach (var (request, i) in Model.Requests.Select((r, i) => (r, i)))
+            {
+                <div class="@(i > 0 ? "border-t border-ink-800" : "") flex items-center justify-between gap-4 px-5 py-4">
+                    <div>
+                        <a asp-controller="Profiles" asp-action="Show" asp-route-id="@request.UserId"
+                           class="font-medium text-fog transition hover:text-paper">
+                            @request.UserDisplayName
+                        </a>
+                        <p class="mt-0.5 text-xs text-ink-400">Requested @request.CreatedAt.ToString("MMM d, yyyy")</p>
+                    </div>
+                    <div class="flex shrink-0 gap-2">
+                        <form asp-action="ApproveRequest" asp-route-requestId="@request.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit"
+                                    class="rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-teal-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">
+                                Approve
+                            </button>
+                        </form>
+                        <form asp-action="DeclineRequest" asp-route-requestId="@request.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit"
+                                    class="rounded-xl border border-ink-700 px-4 py-2 text-sm text-ink-400 transition hover:border-ink-600 hover:text-fog focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-600">
+                                Decline
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>

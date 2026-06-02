@@ -1,0 +1,37 @@
+@model Wavelengths.Features.Forums.MembersViewModel
+@{
+    ViewData["Title"] = $"Members — {Model.ForumName}";
+}
+
+<section class="mx-auto max-w-2xl px-6 py-12">
+    <a asp-action="Show" asp-route-id="@Model.ForumId"
+       class="mb-6 inline-flex items-center gap-1 text-sm text-ink-400 transition hover:text-fog">
+        &#8592; Back to @Model.ForumName
+    </a>
+
+    <div class="mb-8">
+        <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Forum</p>
+        <h1 class="mt-1 text-3xl font-bold tracking-tight text-paper">Members</h1>
+        <p class="mt-1 text-sm text-ink-400">@Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s")</p>
+    </div>
+
+    <div class="rounded-2xl border border-ink-700 bg-ink-900 overflow-hidden">
+        @foreach (var (member, i) in Model.Members.Select((m, i) => (m, i)))
+        {
+            <div class="@(i > 0 ? "border-t border-ink-800" : "") flex items-center justify-between px-5 py-4">
+                <a asp-controller="Profiles" asp-action="Show" asp-route-id="@member.UserId"
+                   class="font-medium text-fog transition hover:text-paper">
+                    @member.DisplayName
+                </a>
+                @if (member.Role == Wavelengths.Features.Forums.MemberRole.Owner)
+                {
+                    <span class="rounded-full bg-teal-500/15 px-3 py-1 text-xs font-medium text-teal-400">Owner</span>
+                }
+                else
+                {
+                    <span class="text-xs text-ink-400">Joined @member.JoinedAt.ToString("MMM d, yyyy")</span>
+                }
+            </div>
+        }
+    </div>
+</section>

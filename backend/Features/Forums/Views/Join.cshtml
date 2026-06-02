@@ -1,0 +1,36 @@
+@model Wavelengths.Features.Forums.JoinConfirmViewModel
+@{
+    ViewData["Title"] = $"Join {Model.ForumName}";
+}
+
+<section class="mx-auto max-w-lg px-6 py-24">
+    <div class="rounded-2xl border border-ink-700 bg-ink-900 p-8 text-center">
+        <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Invite</p>
+        <h1 class="mt-2 text-2xl font-bold tracking-tight text-paper">@Model.ForumName</h1>
+
+        @if (Model.GenreNames.Count > 0)
+        {
+            <div class="mt-4 flex flex-wrap justify-center gap-2 p-0.5">
+                @foreach (var genre in Model.GenreNames)
+                {
+                    <span class="rounded-full bg-ink-800 px-3 py-1 text-xs text-mint-200">@genre</span>
+                }
+            </div>
+        }
+
+        <p class="mt-4 text-sm text-ink-400">@Model.MemberCount / @Model.MaxCapacity members</p>
+
+        <form asp-action="Join" asp-route-code="@Model.Code" method="post" class="mt-8">
+            @Html.AntiForgeryToken()
+            <button type="submit"
+                    class="w-full rounded-xl bg-flame-500 px-6 py-3 font-semibold text-ink-950 shadow-flame transition hover:bg-flame-400 active:bg-flame-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950">
+                Join this forum
+            </button>
+        </form>
+
+        <a asp-controller="Home" asp-action="Index"
+           class="mt-4 block text-sm text-ink-400 transition hover:text-fog">
+            Not now
+        </a>
+    </div>
+</section>

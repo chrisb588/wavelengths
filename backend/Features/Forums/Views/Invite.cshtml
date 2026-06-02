@@ -1,0 +1,74 @@
+@model Wavelengths.Features.Forums.InviteViewModel
+@{
+    ViewData["Title"] = $"Invite — {Model.ForumName}";
+}
+
+<section class="mx-auto max-w-xl px-6 py-12">
+    <a asp-action="Show" asp-route-id="@Model.ForumId"
+       class="mb-6 inline-flex items-center gap-1 text-sm text-ink-400 transition hover:text-fog">
+        &#8592; Back to @Model.ForumName
+    </a>
+
+    <div class="mb-8">
+        <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Forum</p>
+        <h1 class="mt-1 text-3xl font-bold tracking-tight text-paper">Invite Link</h1>
+    </div>
+
+    <div class="rounded-2xl border border-ink-700 bg-ink-900 p-6">
+        <p class="mb-3 text-sm text-fog">Share this link to invite others to <strong class="text-paper">@Model.ForumName</strong>.</p>
+
+        <div class="flex items-center gap-2">
+            <input id="invite-url" type="text" readonly value="@Model.InviteUrl"
+                   class="flex-1 rounded-xl bg-ink-800 border border-ink-700 px-4 py-2.5 text-fog text-sm focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 cursor-text" />
+            <button id="copy-btn" type="button" onclick="copyInviteUrl()"
+                    class="shrink-0 rounded-xl bg-flame-500 px-4 py-2.5 text-sm font-semibold text-ink-950 shadow-flame transition hover:bg-flame-400 active:bg-flame-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-400">
+                Copy
+            </button>
+        </div>
+        <p id="copy-feedback" class="mt-2 hidden text-xs text-teal-500">Copied to clipboard!</p>
+
+        @if (Model.ExpiresAt.HasValue)
+        {
+            <p class="mt-4 text-xs text-ink-400">
+                Expires @Model.ExpiresAt.Value.ToString("MMM d, yyyy 'at' h:mm tt") UTC
+            </p>
+        }
+        else
+        {
+            <p class="mt-4 text-xs text-ink-400">This link never expires.</p>
+        }
+
+        @if (Model.IsOwner)
+        {
+            <div class="mt-6 border-t border-ink-800 pt-5">
+                <p class="mb-3 text-sm text-ink-400">Regenerating the link will invalidate the current one.</p>
+                <form asp-action="RegenerateInvite" asp-route-id="@Model.ForumId" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit"
+                            class="rounded-xl border border-ink-700 px-4 py-2 text-sm text-ink-400 transition hover:border-ink-600 hover:text-fog focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-600"
+                            onclick="return confirm('Regenerate the invite link? The current link will stop working.')">
+                        Regenerate link
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+</section>
+
+@section Scripts {
+<script>
+    function copyInviteUrl() {
+        const url = document.getElementById("invite-url").value;
+        navigator.clipboard.writeText(url).then(() => {
+            const btn = document.getElementById("copy-btn");
+            const feedback = document.getElementById("copy-feedback");
+            btn.textContent = "Copied!";
+            feedback.classList.remove("hidden");
+            setTimeout(() => {
+                btn.textContent = "Copy";
+                feedback.classList.add("hidden");
+            }, 2000);
+        });
+    }
+</script>
+}

@@ -56,9 +56,24 @@
             </div>
         }
 
-        <p class="mt-4 text-sm text-ink-400">
-            @Model.MemberCount / @Model.MaxCapacity members &middot; Created @Model.CreatedAt.ToString("MMM d, yyyy")
-        </p>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm text-ink-400">
+                @Model.MemberCount / @Model.MaxCapacity members &middot; Created @Model.CreatedAt.ToString("MMM d, yyyy")
+            </p>
+            <div class="flex items-center gap-4 text-sm">
+                <a asp-action="Members" asp-route-id="@Model.Id"
+                   class="text-ink-400 transition hover:text-fog">Members</a>
+                <a asp-action="Invite" asp-route-id="@Model.Id"
+                   class="text-ink-400 transition hover:text-fog">Invite link</a>
+                @if (Model.IsOwner)
+                {
+                    <a asp-action="PendingRequests" asp-route-id="@Model.Id"
+                       class="@(Model.PendingRequestCount > 0 ? "font-medium text-teal-500 hover:text-teal-400" : "text-ink-400 hover:text-fog") transition">
+                        Requests@(Model.PendingRequestCount > 0 ? $" ({Model.PendingRequestCount})" : "")
+                    </a>
+                }
+            </div>
+        </div>
     </div>
 
     @* Messages *@

@@ -20,6 +20,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ForumGenre> ForumGenres => Set<ForumGenre>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<Invite> Invites => Set<Invite>();
+    public DbSet<JoinRequest> JoinRequests => Set<JoinRequest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -50,6 +52,16 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 .WithOne(fg => fg.Forum)
                 .HasForeignKey(fg => fg.ForumId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasMany(f => f.Invites)
+                .WithOne(i => i.Forum)
+                .HasForeignKey(i => i.ForumId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasMany(f => f.JoinRequests)
+                .WithOne(jr => jr.Forum)
+                .HasForeignKey(jr => jr.ForumId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // ForumMember
@@ -74,6 +86,22 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         {
             e.Property(g => g.Name).HasMaxLength(50).IsRequired();
             e.HasIndex(g => g.Name).IsUnique();
+        });
+
+        // Invite
+        builder.Entity<Invite>(e =>
+        {
+            e.Property(i => i.Code).HasMaxLength(32).IsRequired();
+            e.HasIndex(i => i.Code).IsUnique();
+        });
+
+        // JoinRequest
+        builder.Entity<JoinRequest>(e =>
+        {
+            e.HasOne(jr => jr.User)
+                .WithMany()
+                .HasForeignKey(jr => jr.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Message

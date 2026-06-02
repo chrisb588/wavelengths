@@ -23,6 +23,8 @@ public class Forum
     public ICollection<ForumMember> Members { get; set; } = [];
     public ICollection<ForumGenre> ForumGenres { get; set; } = [];
     public ICollection<Message> Messages { get; set; } = [];
+    public ICollection<Invite> Invites { get; set; } = [];
+    public ICollection<JoinRequest> JoinRequests { get; set; } = [];
 }
 
 public enum MemberRole
@@ -63,6 +65,41 @@ public class ForumGenre
 
     public int GenreId { get; set; }
     public Genre Genre { get; set; } = null!;
+}
+
+public class Invite
+{
+    public int Id { get; set; }
+
+    public int ForumId { get; set; }
+    public Forum Forum { get; set; } = null!;
+
+    [Required, MaxLength(32)]
+    public string Code { get; set; } = string.Empty;
+
+    public DateTime? ExpiresAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public enum JoinRequestStatus
+{
+    Pending = 0,
+    Approved = 1,
+    Declined = 2,
+}
+
+public class JoinRequest
+{
+    public int Id { get; set; }
+
+    public int ForumId { get; set; }
+    public Forum Forum { get; set; } = null!;
+
+    public string UserId { get; set; } = string.Empty;
+    public ApplicationUser User { get; set; } = null!;
+
+    public JoinRequestStatus Status { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public enum MessageType
