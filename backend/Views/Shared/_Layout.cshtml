@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Wavelengths</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="flex min-h-full flex-col bg-ink-950 text-fog antialiased">
+    <header class="border-b border-ink-800">
+        <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+            <a asp-controller="Home" asp-action="Index" class="text-lg font-bold tracking-tight text-flame-500">
+                Wavelengths
+            </a>
+            <div class="flex items-center gap-6 text-sm text-ink-400">
+                <a href="#" class="transition hover:text-paper">Forums</a>
+                <a href="#" class="transition hover:text-paper">Sign in</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="flex-1">
+        @RenderBody()
+    </main>
+
+    <footer class="border-t border-ink-800">
+        <div class="mx-auto max-w-5xl px-6 py-6 text-sm text-ink-400">
+            &copy; @DateTime.Now.Year Wavelengths
+        </div>
+    </footer>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

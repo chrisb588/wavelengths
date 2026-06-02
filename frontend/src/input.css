@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/*
+  Tell Tailwind where to scan for class names. Paths are relative to this file
+  (frontend/src/), so we reach up to the backend's Razor views and scripts.
+*/
+@source "../../backend/Features/**/*.cshtml";
+@source "../../backend/Views/**/*.cshtml";
+@source "../../backend/wwwroot/js/**/*.js";
+
+@theme {
+  --color-flame-400: #ffb347;
+  --color-flame-500: #ff9f1c;
+  --color-flame-600: #e8890a;
+  --color-amber-300: #ffbf69;
+  --color-teal-400:  #46cdc1;
+  --color-teal-500:  #2ec4b6;
+  --color-teal-600:  #25a99d;
+  --color-mint-200:  #cbf3f0;
+  --color-paper:     #ffffff;
+  --color-fog:       #e8f4f2;
+  --color-ink-400:   #8aa8a2;
+  --color-ink-600:   #2a453f;
+  --color-ink-700:   #1e332e;
+  --color-ink-800:   #142421;
+  --color-ink-900:   #0e1a18;
+  --color-ink-950:   #07110f;
+
+  --shadow-flame: 0 10px 30px -8px rgba(255, 159, 28, 0.45);
+  --shadow-teal:  0 10px 30px -8px rgba(46, 196, 182, 0.40);
+}

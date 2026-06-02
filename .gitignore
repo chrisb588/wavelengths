@@ -1,0 +1,32 @@
+# ---- .NET ----
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# EF Core / SQLite database files (created locally via migrations)
+*.db
+*.db-shm
+*.db-wal
+
+# ---- Secrets ----
+# User secrets live outside the repo (managed by `dotnet user-secrets`),
+# but ignore any local override files just in case.
+appsettings.*.local.json
+
+# ---- Node / Tailwind ----
+node_modules/
+
+# Generated Tailwind output (rebuilt via `npm run build:css`)
+backend/wwwroot/css/site.css
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.zed/
+
+# ---- Claude ----
+.claude/*
+# but DO track shared project skills so collaborators get them
+!.claude/skills/
