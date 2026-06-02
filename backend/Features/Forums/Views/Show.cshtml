@@ -1,0 +1,65 @@
+@model Wavelengths.Features.Forums.ForumDetailViewModel
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<section class="mx-auto max-w-3xl px-6 py-12">
+
+    <a asp-action="Index"
+       class="mb-6 inline-flex items-center gap-1 text-sm text-ink-400 transition hover:text-fog">
+        &#8592; Back to forums
+    </a>
+
+    @* Forum header *@
+    <div class="rounded-2xl border border-ink-700 bg-ink-900 p-6">
+        <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Forum</p>
+        <h1 class="mt-1 text-3xl font-bold tracking-tight text-paper">@Model.Name</h1>
+
+        @if (!string.IsNullOrEmpty(Model.Description))
+        {
+            <p class="mt-2 text-fog">@Model.Description</p>
+        }
+
+        @if (Model.GenreNames.Count > 0)
+        {
+            <div class="mt-4 flex flex-wrap gap-2">
+                @foreach (var genre in Model.GenreNames)
+                {
+                    <span class="rounded-full bg-ink-800 px-3 py-1 text-xs text-mint-200">@genre</span>
+                }
+            </div>
+        }
+
+        <p class="mt-4 text-sm text-ink-400">
+            @Model.MemberCount / @Model.MaxCapacity members &middot; Created @Model.CreatedAt.ToString("MMM d, yyyy")
+        </p>
+    </div>
+
+    @* Messages *@
+    <div class="mt-8">
+        <h2 class="mb-4 text-lg font-semibold text-paper">Messages</h2>
+
+        @if (Model.Messages.Count == 0)
+        {
+            <div class="rounded-2xl border border-ink-700 bg-ink-900 p-8 text-center">
+                <p class="text-fog">No messages yet.</p>
+            </div>
+        }
+        else
+        {
+            <div class="flex flex-col gap-3">
+                @foreach (var message in Model.Messages)
+                {
+                    <div class="rounded-xl border border-ink-700 bg-ink-900 p-4">
+                        <div class="flex items-baseline gap-2">
+                            <span class="font-semibold text-teal-500">@message.SenderDisplayName</span>
+                            <span class="text-xs text-ink-400">@message.CreatedAt.ToString("MMM d, yyyy h:mm tt")</span>
+                        </div>
+                        <p class="mt-1 text-fog">@message.Content</p>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+</section>

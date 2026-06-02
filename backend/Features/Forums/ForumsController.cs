@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Wavelengths.Core.Data;
 using Wavelengths.Core.Identity;
+using System.Linq;
 
 namespace Wavelengths.Features.Forums;
 
@@ -83,6 +84,46 @@ public class ForumsController(
         });
         await db.SaveChangesAsync();
 
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Show), new { id = forum.Id });
+    }
+
+    // GET /Forums/Show/{id}
+    public async Task<IActionResult> Show(int id)
+    {
+        var forum = await db.Forums
+            .AsNoTracking()
+            .Include(f => f.ForumGenres).ThenInclude(fg => fg.Genre)
+            .Include(f => f.Members)
+            .Include(f => f.Messages).ThenInclude(m => m.Sender)
+            .FirstOrDefaultAsync(f => f.Id == id);
+
+        if (forum is null) return NotFound();
+
+        var userId = userManager.GetUserId(User)!;
+        var isMember = forum.Members.Any(m => m.UserId == userId);
+        if (!isMember) return Forbid();
+
+        var vm = new ForumDetailViewModel
+        {
+            Id = forum.Id,
+            Name = forum.Name,
+            Description = forum.Description,
+            MemberCount = forum.Members.Count,
+            MaxCapacity = forum.MaxCapacity,
+            GenreNames = forum.ForumGenres.Select(fg => fg.Genre.Name).ToList(),
+            Messages = forum.Messages
+                .OrderBy(m => m.CreatedAt)
+                .Select(m => new MessageViewModel
+                {
+                    Id = m.Id,
+                    SenderDisplayName = m.Sender.DisplayName ?? m.Sender.UserName ?? "Unknown",
+                    Content = m.Content ?? string.Empty,
+                    CreatedAt = m.CreatedAt,
+                })
+                .ToList(),
+            CreatedAt = forum.CreatedAt,
+        };
+
+        return View(vm);
     }
 }

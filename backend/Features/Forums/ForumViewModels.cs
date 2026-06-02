@@ -27,3 +27,23 @@ public class CreateForumViewModel
     public List<int> SelectedGenreIds { get; set; } = [];
     public IReadOnlyList<Genre> AvailableGenres { get; set; } = [];
 }
+
+public class ForumDetailViewModel
+{
+    public int Id { get; init; }
+    public required string Name { get; init; }
+    public string? Description { get; init; }
+    public int MemberCount { get; init; }
+    public int MaxCapacity { get; init; }
+    public IReadOnlyList<string> GenreNames { get; init; } = [];
+    public IReadOnlyList<MessageViewModel> Messages { get; init; } = [];
+    public DateTime CreatedAt { get; init; }
+}
+
+public class MessageViewModel
+{
+    public int Id { get; init; }
+    public required string SenderDisplayName { get; init; }
+    public required string Content { get; init; }
+    public DateTime CreatedAt { get; init; }
+}

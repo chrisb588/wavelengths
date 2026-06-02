@@ -179,7 +179,7 @@ public class ForumsControllerTests
     }
 
     [Fact]
-    public async Task CreatePost_ValidInput_RedirectsToIndex()
+    public async Task CreatePost_AfterSuccess_RedirectsToShow()
     {
         using var database = new SqliteInMemoryDatabase();
 
@@ -200,7 +200,9 @@ public class ForumsControllerTests
         var result = await controller.Create(vm);
 
         var redirect = Assert.IsType<RedirectToActionResult>(result);
-        Assert.Equal(nameof(ForumsController.Index), redirect.ActionName);
+        Assert.Equal(nameof(ForumsController.Show), redirect.ActionName);
+        Assert.NotNull(redirect.RouteValues);
+        Assert.True(redirect.RouteValues!.ContainsKey("id"));
     }
 
     [Fact]
@@ -274,5 +276,213 @@ public class ForumsControllerTests
 
         Assert.Contains(popId, genreIds);
         Assert.Contains(rockId, genreIds);
+    }
+
+    // =======================================================================
+    // Show — UC-04
+    // =======================================================================
+
+    [Fact]
+    public async Task Show_WhenForumDoesNotExist_ReturnsNotFound()
+    {
+        using var database = new SqliteInMemoryDatabase();
+        using var db = database.CreateContext();
+        var controller = BuildController(db);
+
+        var result = await controller.Show(999);
+
+        Assert.IsType<NotFoundResult>(result);
+    }
+
+    [Fact]
+    public async Task Show_WhenUserIsNotMember_ReturnsForbid()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        int forumId;
+        using (var arrange = database.CreateContext())
+        {
+            var owner = new ApplicationUser { Id = "owner-1", UserName = "owner" };
+            arrange.Users.Add(owner);
+
+            var forum = new Forum
+            {
+                Name = "Private Forum",
+                MaxCapacity = 10,
+                OwnerId = "owner-1",
+                CreatedAt = DateTime.UtcNow,
+            };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            forumId = forum.Id;
+
+            arrange.ForumMembers.Add(new ForumMember
+            {
+                ForumId = forumId,
+                UserId = "owner-1",
+                Role = MemberRole.Owner,
+                JoinedAt = DateTime.UtcNow,
+            });
+            await arrange.SaveChangesAsync();
+        }
+
+        // Act as "outsider" who is not a member
+        using var act = database.CreateContext();
+        var controller = BuildController(act, userId: "outsider-1");
+
+        var result = await controller.Show(forumId);
+
+        Assert.IsType<ForbidResult>(result);
+    }
+
+    [Fact]
+    public async Task Show_WhenUserIsMember_ReturnsViewWithForumDetail()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        int forumId;
+        using (var arrange = database.CreateContext())
+        {
+            var user = new ApplicationUser { Id = "user-1", UserName = "u1", DisplayName = "User One" };
+            arrange.Users.Add(user);
+
+            var forum = new Forum
+            {
+                Name = "Member Forum",
+                Description = "A nice forum",
+                MaxCapacity = 15,
+                OwnerId = "user-1",
+                CreatedAt = DateTime.UtcNow,
+            };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            forumId = forum.Id;
+
+            arrange.ForumMembers.Add(new ForumMember
+            {
+                ForumId = forumId,
+                UserId = "user-1",
+                Role = MemberRole.Owner,
+                JoinedAt = DateTime.UtcNow,
+            });
+            await arrange.SaveChangesAsync();
+        }
+
+        using var act = database.CreateContext();
+        var controller = BuildController(act, userId: "user-1");
+
+        var result = await controller.Show(forumId);
+
+        var view = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<ForumDetailViewModel>(view.Model);
+        Assert.Equal("Member Forum", vm.Name);
+        Assert.Equal("A nice forum", vm.Description);
+        Assert.Equal(15, vm.MaxCapacity);
+        Assert.Equal(1, vm.MemberCount);
+    }
+
+    [Fact]
+    public async Task Show_WhenForumHasMessages_ReturnsMessagesOrderedByCreatedAt()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        int forumId;
+        var t1 = new DateTime(2025, 1, 1, 10, 0, 0, DateTimeKind.Utc);
+        var t2 = new DateTime(2025, 1, 1, 11, 0, 0, DateTimeKind.Utc);
+
+        using (var arrange = database.CreateContext())
+        {
+            var user = new ApplicationUser { Id = "user-1", UserName = "u1", DisplayName = "Alice" };
+            arrange.Users.Add(user);
+
+            var forum = new Forum
+            {
+                Name = "Chat Forum",
+                MaxCapacity = 10,
+                OwnerId = "user-1",
+                CreatedAt = DateTime.UtcNow,
+            };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            forumId = forum.Id;
+
+            arrange.ForumMembers.Add(new ForumMember
+            {
+                ForumId = forumId,
+                UserId = "user-1",
+                Role = MemberRole.Owner,
+                JoinedAt = DateTime.UtcNow,
+            });
+            // Insert messages out of order to verify sorting
+            arrange.Messages.Add(new Message
+            {
+                ForumId = forumId,
+                SenderId = "user-1",
+                Content = "Second message",
+                CreatedAt = t2,
+            });
+            arrange.Messages.Add(new Message
+            {
+                ForumId = forumId,
+                SenderId = "user-1",
+                Content = "First message",
+                CreatedAt = t1,
+            });
+            await arrange.SaveChangesAsync();
+        }
+
+        using var act = database.CreateContext();
+        var controller = BuildController(act, userId: "user-1");
+
+        var result = await controller.Show(forumId);
+
+        var view = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<ForumDetailViewModel>(view.Model);
+        Assert.Equal(2, vm.Messages.Count);
+        Assert.Equal("First message", vm.Messages[0].Content);
+        Assert.Equal("Second message", vm.Messages[1].Content);
+        Assert.Equal("Alice", vm.Messages[0].SenderDisplayName);
+    }
+
+    [Fact]
+    public async Task Show_WhenForumHasNoMessages_ReturnsEmptyMessageList()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        int forumId;
+        using (var arrange = database.CreateContext())
+        {
+            var user = new ApplicationUser { Id = "user-1", UserName = "u1" };
+            arrange.Users.Add(user);
+
+            var forum = new Forum
+            {
+                Name = "Empty Forum",
+                MaxCapacity = 10,
+                OwnerId = "user-1",
+                CreatedAt = DateTime.UtcNow,
+            };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            forumId = forum.Id;
+
+            arrange.ForumMembers.Add(new ForumMember
+            {
+                ForumId = forumId,
+                UserId = "user-1",
+                Role = MemberRole.Owner,
+                JoinedAt = DateTime.UtcNow,
+            });
+            await arrange.SaveChangesAsync();
+        }
+
+        using var act = database.CreateContext();
+        var controller = BuildController(act, userId: "user-1");
+
+        var result = await controller.Show(forumId);
+
+        var view = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<ForumDetailViewModel>(view.Model);
+        Assert.Empty(vm.Messages);
     }
 }
