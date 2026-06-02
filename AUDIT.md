@@ -10,7 +10,7 @@
 | Feature area              | Status      | Notes                                                   |
 |---------------------------|-------------|---------------------------------------------------------|
 | Accounts & Authentication | Done        | UC-01 sign in, UC-02 sign out, basic profile            |
-| Chat Forums               | In progress | UC-03–05, UC-14, UC-16, UC-17 done; Sharing Music remains |
+| Chat Forums               | In progress | UC-03–05, UC-14, UC-16–18 done; messenger chat; Sharing Music remains |
 | Joining Forums            | Done        | UC-14 browse/filter, UC-15 join request + approval     |
 | Inviting People           | Done        | UC-06 invite link, UC-07 join via invite, UC-08 members |
 | Sharing Music in Chat     | Not started |                                                         |
@@ -19,6 +19,38 @@
 ## Completed
 
 _Reverse-chronological. Newest entries at the top of each feature area._
+
+### Chat Forums & Inviting People — fixes and enhancements
+
+**UI fixes, remove-member, all-forums browse, messenger chat** _(2026-06-02)_
+
+- **What:** Fixed multiple bugs found in manual testing: Edit/Delete button misalignment in
+  MyForums cards and the forum header (changed delete `<form>` to `inline-flex items-center`);
+  Edit-form Cancel now navigates back via `history.back()` instead of hard-linking to Show;
+  member profile links in the Members list now pass `UserName` (Spotify ID) rather than the
+  Identity GUID so `ProfilesController.Show` resolves correctly; member name hover changed to
+  `teal-400` for better contrast. Added `POST /Forums/RemoveMember` (UC-18) so owners can
+  remove non-owner members from the Members page. Browse now returns all forums — unjoinable
+  forums first, already-joined forums dimmed at the bottom (still clickable to Show). Chat
+  messages reworked into a Messenger/Instagram layout: own messages right-aligned in a teal
+  bubble, others' messages left-aligned with sender name above; messages scroll-bounded to
+  60 vh; `ChatHub` now includes `senderId` in the broadcast so the client can distinguish own
+  vs. others' messages. No-push rule added to `CLAUDE.md`.
+- **Why:** Manual testing revealed broken profile links, visual misalignment, missing member
+  removal, confusing browse UX, and a flat chat layout that lacked visual sender distinction.
+- **Use cases:** UC-18 (remove member); UC-14 browse UX improvement; UC-05 chat layout.
+- **Key files:** `backend/Features/Forums/ForumsController.cs` (`RemoveMember`, `Browse`,
+  `Show`, `Members`), `backend/Features/Forums/ChatHub.cs`,
+  `backend/Features/Forums/ForumViewModels.cs`,
+  `backend/Features/Forums/Views/Show.cshtml`,
+  `backend/Features/Forums/Views/Browse.cshtml`,
+  `backend/Features/Forums/Views/Members.cshtml`,
+  `backend/Features/Forums/Views/Edit.cshtml`,
+  `FEATURES.md`, `USECASE.md`, `CLAUDE.md`.
+- **Tests:** Updated `Browse_WhenCalled` to reflect all-forums behavior; 82/82 pass.
+- **Commits:** `b8e1667`.
+
+---
 
 ### Joining Forums & Inviting People
 
@@ -198,6 +230,7 @@ _Seeded from FEATURES.md; tick items as they ship._
   - [x] Edit forum (name, description, capacity, genres) — UC-16
   - [x] Delete forum (owner only, sole member) — UC-17
   - [x] Browse/filter forums by name or genre — UC-14
+  - [x] Remove member from forum — UC-18
 - [x] Joining Forums
   - [x] Request to join a forum — UC-15
 - [x] Inviting People
