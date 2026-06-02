@@ -2,6 +2,8 @@
 
 Open-source web app where people chat about music in forums and share song
 snippets. See `FEATURES.md` for MVP scope and `USECASE.md` for use cases.
+See `AUDIT.md` for the running log of what's built and what remains — read it to
+catch up, and update it via the `audit-changes` skill after any change.
 
 ## Tech stack
 
