@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using NSubstitute;
 using Wavelengths.Core.Identity;
 using Wavelengths.Features.Forums;
@@ -484,5 +485,229 @@ public class ForumsControllerTests
         var view = Assert.IsType<ViewResult>(result);
         var vm = Assert.IsType<ForumDetailViewModel>(view.Model);
         Assert.Empty(vm.Messages);
+    }
+}
+
+// =============================================================================
+// ChatHub tests — UC-05
+// =============================================================================
+
+public class ChatHubTests
+{
+    private static UserManager<ApplicationUser> BuildUserManager(
+        string userId = "user-1",
+        ApplicationUser? user = null)
+    {
+        var store = Substitute.For<IUserStore<ApplicationUser>>();
+        var manager = Substitute.For<UserManager<ApplicationUser>>(
+            store, null, null, null, null, null, null, null, null);
+
+        manager.GetUserId(Arg.Any<ClaimsPrincipal>()).Returns(userId);
+
+        user ??= new ApplicationUser { Id = userId, UserName = "testuser" };
+        manager.FindByIdAsync(userId).Returns(user);
+
+        return manager;
+    }
+
+    private static ChatHub BuildChatHub(
+        Wavelengths.Core.Data.AppDbContext db,
+        UserManager<ApplicationUser> userManager,
+        string userId = "user-1")
+    {
+        var hub = new ChatHub(db, userManager);
+
+        var clients = Substitute.For<IHubCallerClients>();
+        var clientProxy = Substitute.For<IClientProxy>();
+        clients.Group(Arg.Any<string>()).Returns(clientProxy);
+        hub.Clients = clients;
+
+        var groups = Substitute.For<IGroupManager>();
+        hub.Groups = groups;
+
+        var context = Substitute.For<HubCallerContext>();
+        context.ConnectionId.Returns("test-connection");
+
+        var claims = new[] { new Claim(ClaimTypes.NameIdentifier, userId) };
+        var identity = new ClaimsIdentity(claims, "Test");
+        context.User.Returns(new ClaimsPrincipal(identity));
+
+        hub.Context = context;
+
+        return hub;
+    }
+
+    // -----------------------------------------------------------------------
+    // SendMessage — expected behavior
+    // -----------------------------------------------------------------------
+
+    [Fact]
+    public async Task SendMessage_WithValidContent_SavesMessageToDb()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        int forumId;
+        using (var arrange = database.CreateContext())
+        {
+            var user = new ApplicationUser { Id = "user-1", UserName = "u1", DisplayName = "Alice" };
+            arrange.Users.Add(user);
+
+            var forum = new Forum
+            {
+                Name = "Hub Forum",
+                MaxCapacity = 10,
+                OwnerId = "user-1",
+                CreatedAt = DateTime.UtcNow,
+            };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            forumId = forum.Id;
+
+            arrange.ForumMembers.Add(new ForumMember
+            {
+                ForumId = forumId,
+                UserId = "user-1",
+                Role = MemberRole.Owner,
+                JoinedAt = DateTime.UtcNow,
+            });
+            await arrange.SaveChangesAsync();
+        }
+
+        using var act = database.CreateContext();
+        var userManager = BuildUserManager("user-1", new ApplicationUser { Id = "user-1", UserName = "u1", DisplayName = "Alice" });
+        var hub = BuildChatHub(act, userManager, "user-1");
+
+        await hub.SendMessage(forumId, "Hello, world!");
+
+        using var assert = database.CreateContext();
+        var message = assert.Messages.Single();
+        Assert.Equal("Hello, world!", message.Content);
+        Assert.Equal("user-1", message.SenderId);
+        Assert.Equal(forumId, message.ForumId);
+    }
+
+    [Fact]
+    public async Task SendMessage_WithEmptyContent_DoesNotSaveMessage()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        using (var arrange = database.CreateContext())
+        {
+            arrange.Users.Add(new ApplicationUser { Id = "user-1", UserName = "u1" });
+            var forum = new Forum { Name = "F", MaxCapacity = 10, OwnerId = "user-1", CreatedAt = DateTime.UtcNow };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            arrange.ForumMembers.Add(new ForumMember { ForumId = forum.Id, UserId = "user-1", Role = MemberRole.Owner, JoinedAt = DateTime.UtcNow });
+            await arrange.SaveChangesAsync();
+        }
+
+        using var act = database.CreateContext();
+        var hub = BuildChatHub(act, BuildUserManager(), "user-1");
+
+        await hub.SendMessage(1, "");
+
+        using var assert = database.CreateContext();
+        Assert.Empty(assert.Messages);
+    }
+
+    [Fact]
+    public async Task SendMessage_WithWhitespaceContent_DoesNotSaveMessage()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        using (var arrange = database.CreateContext())
+        {
+            arrange.Users.Add(new ApplicationUser { Id = "user-1", UserName = "u1" });
+            var forum = new Forum { Name = "F", MaxCapacity = 10, OwnerId = "user-1", CreatedAt = DateTime.UtcNow };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            arrange.ForumMembers.Add(new ForumMember { ForumId = forum.Id, UserId = "user-1", Role = MemberRole.Owner, JoinedAt = DateTime.UtcNow });
+            await arrange.SaveChangesAsync();
+        }
+
+        using var act = database.CreateContext();
+        var hub = BuildChatHub(act, BuildUserManager(), "user-1");
+
+        await hub.SendMessage(1, "   ");
+
+        using var assert = database.CreateContext();
+        Assert.Empty(assert.Messages);
+    }
+
+    [Fact]
+    public async Task SendMessage_WhenUserIsNotMember_DoesNotSaveMessage()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        int forumId;
+        using (var arrange = database.CreateContext())
+        {
+            var owner = new ApplicationUser { Id = "owner-1", UserName = "owner" };
+            var outsider = new ApplicationUser { Id = "outsider-1", UserName = "outsider" };
+            arrange.Users.AddRange(owner, outsider);
+
+            var forum = new Forum { Name = "F", MaxCapacity = 10, OwnerId = "owner-1", CreatedAt = DateTime.UtcNow };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            forumId = forum.Id;
+
+            arrange.ForumMembers.Add(new ForumMember { ForumId = forumId, UserId = "owner-1", Role = MemberRole.Owner, JoinedAt = DateTime.UtcNow });
+            await arrange.SaveChangesAsync();
+        }
+
+        using var act = database.CreateContext();
+        var hub = BuildChatHub(act, BuildUserManager("outsider-1"), "outsider-1");
+
+        await hub.SendMessage(forumId, "I should not be able to send this");
+
+        using var assert = database.CreateContext();
+        Assert.Empty(assert.Messages);
+    }
+
+    [Fact]
+    public async Task SendMessage_WithValidContent_BroadcastsToForumGroup()
+    {
+        using var database = new SqliteInMemoryDatabase();
+
+        int forumId;
+        using (var arrange = database.CreateContext())
+        {
+            var user = new ApplicationUser { Id = "user-1", UserName = "u1", DisplayName = "Alice" };
+            arrange.Users.Add(user);
+
+            var forum = new Forum { Name = "F", MaxCapacity = 10, OwnerId = "user-1", CreatedAt = DateTime.UtcNow };
+            arrange.Forums.Add(forum);
+            await arrange.SaveChangesAsync();
+            forumId = forum.Id;
+
+            arrange.ForumMembers.Add(new ForumMember { ForumId = forumId, UserId = "user-1", Role = MemberRole.Owner, JoinedAt = DateTime.UtcNow });
+            await arrange.SaveChangesAsync();
+        }
+
+        using var act = database.CreateContext();
+        var userManager = BuildUserManager("user-1", new ApplicationUser { Id = "user-1", UserName = "u1", DisplayName = "Alice" });
+        var hub = BuildChatHub(act, userManager, "user-1");
+
+        await hub.SendMessage(forumId, "Broadcast test");
+
+        await hub.Clients.Group($"forum-{forumId}").Received(1)
+            .SendCoreAsync("ReceiveMessage", Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
+    }
+
+    // -----------------------------------------------------------------------
+    // JoinForum — expected behavior
+    // -----------------------------------------------------------------------
+
+    [Fact]
+    public async Task JoinForum_AddsConnectionToGroup()
+    {
+        using var database = new SqliteInMemoryDatabase();
+        using var db = database.CreateContext();
+
+        var hub = BuildChatHub(db, BuildUserManager(), "user-1");
+
+        await hub.JoinForum(42);
+
+        await hub.Groups.Received(1).AddToGroupAsync("test-connection", "forum-42", Arg.Any<CancellationToken>());
     }
 }

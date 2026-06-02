@@ -1,0 +1,50 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using Wavelengths.Core.Data;
+using Wavelengths.Core.Identity;
+
+namespace Wavelengths.Features.Forums;
+
+[Authorize]
+public class ChatHub(AppDbContext db, UserManager<ApplicationUser> userManager) : Hub
+{
+    public async Task JoinForum(int forumId)
+    {
+        await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(forumId));
+    }
+
+    public async Task SendMessage(int forumId, string content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return;
+
+        var userId = userManager.GetUserId(Context.User!)!;
+
+        var isMember = await db.ForumMembers
+            .AnyAsync(m => m.ForumId == forumId && m.UserId == userId);
+        if (!isMember) return;
+
+        var user = await userManager.FindByIdAsync(userId);
+        var message = new Message
+        {
+            ForumId = forumId,
+            SenderId = userId,
+            Type = MessageType.Text,
+            Content = content.Trim(),
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.Messages.Add(message);
+        await db.SaveChangesAsync();
+
+        await Clients.Group(GroupName(forumId)).SendAsync("ReceiveMessage", new
+        {
+            id = message.Id,
+            senderDisplayName = user?.DisplayName ?? user?.UserName ?? "Unknown",
+            content = message.Content,
+            createdAt = message.CreatedAt.ToString("MMM d, yyyy h:mm tt"),
+        });
+    }
+
+    private static string GroupName(int forumId) => $"forum-{forumId}";
+}
