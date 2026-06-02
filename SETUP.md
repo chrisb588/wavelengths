@@ -87,6 +87,34 @@ dotnet run
 Open the `https://localhost:7xxx` URL printed in the console. If the home page
 is styled, the Tailwind pipeline is working.
 
+## 8. Run the tests
+
+Automated tests live in `tests/Wavelengths.Tests/` and run on the **.NET SDK**
+— no extra tools to install. The stack is deliberately minimal:
+
+- **xUnit** — test framework (runs under `dotnet test`).
+- **SQLite in-memory** — data-access tests run against a real SQLite database
+  held in memory, so unique constraints and FK delete rules behave like
+  production (see `tests/Wavelengths.Tests/Infrastructure/SqliteInMemoryDatabase.cs`).
+- **NSubstitute** — mocking for external dependencies (Spotify client, etc.).
+
+Run the full suite from the repository root:
+
+```bash
+dotnet test
+```
+
+Useful variants:
+
+```bash
+dotnet test --filter "FullyQualifiedName~Forums"   # one feature's tests
+dotnet watch test --project tests/Wavelengths.Tests # re-run on change
+```
+
+Tests are organised feature-first to mirror the source: a feature's tests go in
+`tests/Wavelengths.Tests/Features/<Feature>/`. See the `test-feature` skill in
+`.claude/skills/` for the conventions and how use cases map to test cases.
+
 ## Daily development loop
 
 Run the CSS watcher and the app side by side in two terminals so style changes

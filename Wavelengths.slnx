@@ -2,4 +2,7 @@
   <Folder Name="/backend/">
     <Project Path="backend/Wavelengths.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Wavelengths.Tests/Wavelengths.Tests.csproj" />
+  </Folder>
 </Solution>

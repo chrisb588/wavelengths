@@ -33,9 +33,12 @@ continue without it.
 - **API / REST conventions** — only if the feature adds JSON/HTTP endpoints
   (e.g. song search, async fetch calls). This project is server-rendered MVC, so
   most controllers return Views, not JSON — apply this only to true API actions.
-- **UI / styling conventions** — when creating or editing Razor views. Keep
-  views Tailwind-only (no Bootstrap).
-- **Commit message guide** — when committing the finished work.
+- **UI / styling conventions** (`style-ui`) — when creating or editing Razor
+  views. Keep views Tailwind-only (no Bootstrap).
+- **Test conventions** (`test-feature`) — defines how the feature's tests are
+  written. The test-generating subagent in Step 6 reads it; you don't apply it
+  directly.
+- **Commit message guide** (`commit-message`) — when committing the finished work.
 
 ## Step 3 — Plan the implementation
 
@@ -65,16 +68,54 @@ dotnet ef migrations add <DescriptiveName> -o Core/Data/Migrations
 dotnet ef database update
 ```
 
-## Step 6 — Verify
+## Step 6 — Generate tests (delegate to a subagent)
 
-- `cd backend && dotnet build` — must succeed.
-- If views changed, rebuild CSS: `cd frontend && npm run build:css`.
-- Run the app (`dotnet run`) and confirm the use case's main flow works, plus at
-  least one exception path.
-- Report what was verified and how.
+Tests are the **main verification** that the feature meets its use case. Do not
+hand-write them inline — **delegate test generation to a subagent** so it builds
+the full set independently from the implementation.
 
-## Step 7 — Wrap up
+First make sure the code compiles: `cd backend && dotnet build`. If views
+changed, rebuild CSS: `cd frontend && npm run build:css`.
 
-- If committing, use the commit message guide skill (if available).
+Then spawn a subagent (the `Agent` tool, `general-purpose`) with a prompt that:
+
+- Tells it to follow the **`test-feature`** skill exactly.
+- Names the feature and the **use case ID(s)** from `USECASE.md` it must cover.
+- Requires unit tests covering all four categories: **expected behavior
+  (every main flow), exceptions (every exception bullet), errors (dependency
+  failures), and alternative behavior** — plus any constraint/delete-rule cases
+  implied by `ERD.md`.
+- Requires it to place tests under
+  `tests/Wavelengths.Tests/Features/<Feature>/` and to **return a summary list
+  of the test cases it created**, grouped by use case and category.
+
+When the subagent returns, **relay its summary list of test cases** to the user.
+
+## Step 7 — Run the tests and fix until green (loop)
+
+Run the tests the subagent produced:
+
+```bash
+dotnet test --filter "FullyQualifiedName~<Feature>"
+```
+
+- **All pass →** verification succeeds; go to Step 8.
+- **Any test fails →** delegate the fix to a **debugging subagent** (`Agent`
+  tool). Give it the failing test name(s), the assertion/exception output, and
+  the relevant source + test files. Instruct it to find the root cause and fix
+  it — correcting the **implementation** when the behavior is wrong, or the
+  **test** only if the test misread the use case. It must not weaken or delete a
+  test to force a pass.
+
+After the debugging subagent returns, **re-run the tests**. Repeat this loop
+(run → delegate debugging on failure → re-run). **Only stop when every generated
+test passes.** Do not report the feature as done while any test is failing.
+
+## Step 8 — Wrap up
+
+- Report what was verified: the passing test count and the summary list of cases.
+- Optionally run the app (`dotnet run`) for a quick manual sanity check of the
+  main flow.
+- If committing, use the `commit-message` skill.
 - Note any deviation from `USECASE.md` / `ERD.md`, and update those docs if the
   design genuinely changed.

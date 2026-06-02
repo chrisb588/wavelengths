@@ -4,6 +4,7 @@ obj/
 *.user
 *.suo
 .vs/
+TestResults/
 
 # EF Core / SQLite database files (created locally via migrations)
 *.db
