@@ -14,11 +14,32 @@
 | Joining Forums            | Not started |                                               |
 | Inviting People           | Not started |                                               |
 | Sharing Music in Chat     | Not started |                                               |
-| Profiles                  | Not started |                                               |
+| Profiles                  | Done        | UC-12 own profile, UC-13 other user profile   |
 
 ## Completed
 
 _Reverse-chronological. Newest entries at the top of each feature area._
+
+### Profiles
+
+**View own and other user profiles** _(2026-06-02)_
+
+- **What:** `GET /Profiles` shows the signed-in user's currently-playing track,
+  top 5 artists, and top 5 tracks fetched live from Spotify. `GET /Profiles/Show/{id}`
+  shows another user's public profile (display name, avatar); top tracks/artists
+  are unavailable without their token. `NotFound` view shown when the user doesn't
+  exist. Display name in the nav now links to the profile page.
+- **Why:** Spotify top-items and currently-playing are private API endpoints — only
+  the token owner can call them, so another user's profile is always limited info
+  (UC-13 exception: "The other user shares nothing").
+- **Use cases:** UC-12 (own profile), UC-13 (other user's profile).
+- **Key files:** `backend/Core/Services/SpotifyService.cs` (`ISpotifyService`),
+  `backend/Features/Profiles/ProfilesController.cs`,
+  `backend/Features/Auth/AuthController.cs` (token persistence via `SaveTokensAsync`),
+  `backend/Program.cs` (`AddHttpClient<ISpotifyService, SpotifyService>`).
+- **Tests:** 19 tests in `ProfilesControllerTests.cs` covering all four categories
+  for both use cases; full suite 32/32.
+- **Commits:** `368f207`.
 
 ### Accounts & Authentication
 
@@ -66,12 +87,15 @@ _Seeded from FEATURES.md; tick items as they ship._
 - [ ] Inviting People — shareable invite link/code, join via link, member list
 - [ ] Sharing Music in Chat — in-chat song search, post song to thread, embedded
       Spotify player playback
-- [ ] Profiles — own & others' profiles, now-playing, top artists, top tracks
+- [x] Profiles — own profile (now-playing, top artists, top tracks), other user profile (limited: avatar only)
 
 ## Known gaps & follow-ups
 
 - Spotify app is in **Development mode** on the dashboard — only allowlisted
   Spotify accounts (added under Settings → User Management) can sign in until the
   app is moved to production.
-- Dev OAuth callback is pinned to `127.0.0.1:5256` / `127.0.0.1:7281`; the Spotify
-  dashboard redirect URIs must stay in sync with `launchSettings.json`.
+- Dev OAuth callback redirect URIs in the Spotify dashboard must stay in sync
+  with the ports in `launchSettings.json`.
+- **Existing sessions won't have a stored access token** — users signed in before
+  `368f207` must sign out and back in before their profile page can fetch live
+  Spotify data.
