@@ -38,7 +38,7 @@ _Reverse-chronological. Newest entries at the top of each feature area._
   (`Login(showDialog)`), `backend/Features/Auth/Views/AccessDenied.cshtml`.
 - **Tests:** Added `Login_WithShowDialog_SetsShowDialogItemOnProperties`; full
   auth suite green (13 tests).
-- **Commits:** `1ec30c4` (test addition still uncommitted at time of writing).
+- **Commits:** `1ec30c4` (fix), `3c6f73c` (`show_dialog` test).
 
 **Sign in with Spotify & sign out** _(2026-06-02)_
 
@@ -75,4 +75,3 @@ _Seeded from FEATURES.md; tick items as they ship._
   app is moved to production.
 - Dev OAuth callback is pinned to `127.0.0.1:5256` / `127.0.0.1:7281`; the Spotify
   dashboard redirect URIs must stay in sync with `launchSettings.json`.
-- Test addition for `show_dialog` is not yet committed.
