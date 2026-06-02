@@ -1,0 +1,121 @@
+@model Wavelengths.Features.Profiles.ProfileViewModel
+@{
+    ViewData["Title"] = "My Profile";
+}
+
+<div class="mx-auto max-w-3xl px-6 py-16">
+
+    <div class="flex items-center gap-5">
+        @if (Model.AvatarUrl is not null)
+        {
+            <img src="@Model.AvatarUrl" alt="@Model.DisplayName"
+                 class="h-20 w-20 rounded-full object-cover ring-2 ring-ink-700" />
+        }
+        else
+        {
+            <div class="flex h-20 w-20 items-center justify-center rounded-full bg-ink-800 ring-2 ring-ink-700">
+                <span class="text-2xl font-bold text-ink-400">@Model.DisplayName[..1].ToUpper()</span>
+            </div>
+        }
+        <div>
+            <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Your Profile</p>
+            <h1 class="text-3xl font-bold tracking-tight text-paper">@Model.DisplayName</h1>
+        </div>
+    </div>
+
+    @if (Model.SpotifyUnavailable)
+    {
+        <div class="mt-10 rounded-2xl bg-ink-900 border border-ink-700 p-6 text-center">
+            <p class="text-fog">Spotify data is currently unavailable. Try signing out and back in.</p>
+        </div>
+    }
+    else
+    {
+        @if (Model.CurrentlyPlaying is not null)
+        {
+            <div class="mt-10 rounded-2xl bg-ink-900 border border-ink-700 p-5 shadow-flame">
+                <p class="text-xs font-semibold uppercase tracking-widest text-amber-300">Now Playing</p>
+                <div class="mt-3 flex items-center gap-4">
+                    @if (Model.CurrentlyPlaying.AlbumArtUrl is not null)
+                    {
+                        <img src="@Model.CurrentlyPlaying.AlbumArtUrl" alt="Album art"
+                             class="h-14 w-14 rounded-xl object-cover" />
+                    }
+                    <div class="min-w-0">
+                        <p class="truncate font-semibold text-paper">@Model.CurrentlyPlaying.TrackName</p>
+                        <p class="truncate text-sm text-ink-400">@Model.CurrentlyPlaying.ArtistName</p>
+                    </div>
+                    <a href="@Model.CurrentlyPlaying.SpotifyUrl" target="_blank" rel="noopener noreferrer"
+                       class="ml-auto shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-teal-500 transition hover:text-teal-400">
+                        Open ↗
+                    </a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="mt-10 rounded-2xl bg-ink-900 border border-ink-700 p-5">
+                <p class="text-xs font-semibold uppercase tracking-widest text-ink-400">Now Playing</p>
+                <p class="mt-2 text-sm text-ink-400">Nothing playing right now.</p>
+            </div>
+        }
+
+        @if (Model.TopArtists.Any())
+        {
+            <section class="mt-10">
+                <h2 class="text-lg font-semibold text-paper">Top Artists</h2>
+                <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    @foreach (var artist in Model.TopArtists)
+                    {
+                        <li>
+                            <a href="@artist.SpotifyUrl" target="_blank" rel="noopener noreferrer"
+                               class="flex items-center gap-3 rounded-2xl bg-ink-900 border border-ink-700 p-3 transition hover:border-ink-600 hover:shadow-teal">
+                                @if (artist.ImageUrl is not null)
+                                {
+                                    <img src="@artist.ImageUrl" alt="@artist.Name"
+                                         class="h-10 w-10 shrink-0 rounded-full object-cover" />
+                                }
+                                else
+                                {
+                                    <div class="h-10 w-10 shrink-0 rounded-full bg-ink-800"></div>
+                                }
+                                <span class="truncate text-sm font-medium text-fog">@artist.Name</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (Model.TopTracks.Any())
+        {
+            <section class="mt-10">
+                <h2 class="text-lg font-semibold text-paper">Top Tracks</h2>
+                <ul class="mt-4 space-y-2">
+                    @foreach (var (track, i) in Model.TopTracks.Select((t, idx) => (t, idx + 1)))
+                    {
+                        <li>
+                            <a href="@track.SpotifyUrl" target="_blank" rel="noopener noreferrer"
+                               class="flex items-center gap-4 rounded-2xl bg-ink-900 border border-ink-700 p-3 transition hover:border-ink-600 hover:shadow-teal">
+                                <span class="w-5 shrink-0 text-center text-sm font-medium text-ink-400">@i</span>
+                                @if (track.AlbumArtUrl is not null)
+                                {
+                                    <img src="@track.AlbumArtUrl" alt="Album art"
+                                         class="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                                }
+                                else
+                                {
+                                    <div class="h-10 w-10 shrink-0 rounded-lg bg-ink-800"></div>
+                                }
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-medium text-fog">@track.Name</p>
+                                    <p class="truncate text-xs text-ink-400">@track.ArtistName</p>
+                                </div>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</div>

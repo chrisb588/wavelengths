@@ -41,6 +41,7 @@ public class AuthController : Controller
         if (existingUser is not null)
         {
             await UpdateProfileAsync(existingUser, info);
+            await SaveTokensAsync(existingUser, info);
             await _signInManager.SignInAsync(existingUser, isPersistent: true);
             return LocalRedirect(returnUrl ?? "/");
         }
@@ -66,6 +67,7 @@ public class AuthController : Controller
         if (!addLoginResult.Succeeded)
             return RedirectToAction(nameof(AccessDenied));
 
+        await SaveTokensAsync(newUser, info);
         await _signInManager.SignInAsync(newUser, isPersistent: true);
         return LocalRedirect(returnUrl ?? "/");
     }
@@ -82,6 +84,13 @@ public class AuthController : Controller
     {
         await _signInManager.SignOutAsync();
         return RedirectToAction("Index", "Home");
+    }
+
+    private async Task SaveTokensAsync(ApplicationUser user, ExternalLoginInfo info)
+    {
+        if (info.AuthenticationTokens is null) return;
+        foreach (var token in info.AuthenticationTokens)
+            await _userManager.SetAuthenticationTokenAsync(user, info.LoginProvider, token.Name, token.Value);
     }
 
     private async Task UpdateProfileAsync(ApplicationUser user, ExternalLoginInfo info)

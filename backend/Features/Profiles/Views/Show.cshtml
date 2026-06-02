@@ -1,0 +1,31 @@
+@model Wavelengths.Features.Profiles.ProfileViewModel
+@{
+    ViewData["Title"] = Model.DisplayName;
+}
+
+<div class="mx-auto max-w-3xl px-6 py-16">
+
+    <div class="flex items-center gap-5">
+        @if (Model.AvatarUrl is not null)
+        {
+            <img src="@Model.AvatarUrl" alt="@Model.DisplayName"
+                 class="h-20 w-20 rounded-full object-cover ring-2 ring-ink-700" />
+        }
+        else
+        {
+            <div class="flex h-20 w-20 items-center justify-center rounded-full bg-ink-800 ring-2 ring-ink-700">
+                <span class="text-2xl font-bold text-ink-400">@Model.DisplayName[..1].ToUpper()</span>
+            </div>
+        }
+        <div>
+            <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Profile</p>
+            <h1 class="text-3xl font-bold tracking-tight text-paper">@Model.DisplayName</h1>
+        </div>
+    </div>
+
+    <div class="mt-10 rounded-2xl bg-ink-900 border border-ink-700 p-6">
+        <p class="text-sm text-ink-400">
+            Top artists and tracks are private. Only public profile info is shown.
+        </p>
+    </div>
+</div>

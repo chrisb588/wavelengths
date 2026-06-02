@@ -16,7 +16,10 @@
                 <a href="#" class="transition hover:text-paper">Forums</a>
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <span class="font-medium text-fog">@(User.FindFirst("display_name")?.Value ?? User.Identity.Name)</span>
+                    <a asp-controller="Profiles" asp-action="Index"
+                       class="font-medium text-fog transition hover:text-paper">
+                        @(User.FindFirst("display_name")?.Value ?? User.Identity.Name)
+                    </a>
                     <form method="post" asp-controller="Auth" asp-action="Logout" class="inline">
                         <button type="submit"
                                 class="transition hover:text-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded">

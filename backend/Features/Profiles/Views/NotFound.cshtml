@@ -1,0 +1,21 @@
+@{
+    ViewData["Title"] = "Profile Not Found";
+}
+
+<section class="mx-auto max-w-2xl px-6 py-24 text-center">
+    <p class="mb-3 text-sm font-semibold uppercase tracking-widest text-flame-500">
+        Not Found
+    </p>
+    <h1 class="text-4xl font-bold tracking-tight text-paper">
+        This profile doesn't exist.
+    </h1>
+    <p class="mx-auto mt-5 max-w-md text-lg text-fog">
+        The user you're looking for hasn't joined Wavelengths, or the link is wrong.
+    </p>
+    <div class="mt-10">
+        <a asp-controller="Home" asp-action="Index"
+           class="rounded-xl px-4 py-2 font-medium text-ink-400 transition hover:text-paper">
+            Go home
+        </a>
+    </div>
+</section>

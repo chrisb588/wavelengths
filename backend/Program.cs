@@ -35,6 +35,12 @@ builder.Services.AddHttpsRedirection(options =>
     options.HttpsPort = builder.Configuration.GetValue<int?>("HttpsRedirection:Port") ?? 7281;
 });
 
+// Spotify Web API client used by the Profiles feature for live data.
+builder.Services.AddHttpClient<Wavelengths.Core.Services.ISpotifyService, Wavelengths.Core.Services.SpotifyService>(client =>
+{
+    client.BaseAddress = new Uri("https://api.spotify.com/v1/");
+});
+
 // Real-time chat transport. Hubs get mapped as the Chat feature is built.
 builder.Services.AddSignalR();
 
