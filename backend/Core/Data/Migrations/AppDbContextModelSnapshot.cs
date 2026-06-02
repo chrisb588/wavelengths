@@ -215,6 +215,185 @@ namespace Wavelengths.Core.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Wavelengths.Features.Forums.Forum", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MaxCapacity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("Forums");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.ForumGenre", b =>
+                {
+                    b.Property<int>("ForumId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("GenreId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ForumId", "GenreId");
+
+                    b.HasIndex("GenreId");
+
+                    b.ToTable("ForumGenres");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.ForumMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ForumId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ForumId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("ForumMembers");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.Genre", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Genres");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Pop"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Rock"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Hip-Hop"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Jazz"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Electronic"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "R&B"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Classical"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "Metal"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Name = "Indie"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Name = "Lo-fi"
+                        });
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.Message", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Content")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ForumId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SenderId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ForumId");
+
+                    b.HasIndex("SenderId");
+
+                    b.ToTable("Messages");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -264,6 +443,88 @@ namespace Wavelengths.Core.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.Forum", b =>
+                {
+                    b.HasOne("Wavelengths.Core.Identity.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.ForumGenre", b =>
+                {
+                    b.HasOne("Wavelengths.Features.Forums.Forum", "Forum")
+                        .WithMany("ForumGenres")
+                        .HasForeignKey("ForumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Wavelengths.Features.Forums.Genre", "Genre")
+                        .WithMany("ForumGenres")
+                        .HasForeignKey("GenreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Forum");
+
+                    b.Navigation("Genre");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.ForumMember", b =>
+                {
+                    b.HasOne("Wavelengths.Features.Forums.Forum", "Forum")
+                        .WithMany("Members")
+                        .HasForeignKey("ForumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Wavelengths.Core.Identity.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Forum");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.Message", b =>
+                {
+                    b.HasOne("Wavelengths.Features.Forums.Forum", "Forum")
+                        .WithMany("Messages")
+                        .HasForeignKey("ForumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Wavelengths.Core.Identity.ApplicationUser", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Forum");
+
+                    b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.Forum", b =>
+                {
+                    b.Navigation("ForumGenres");
+
+                    b.Navigation("Members");
+
+                    b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.Genre", b =>
+                {
+                    b.Navigation("ForumGenres");
                 });
 #pragma warning restore 612, 618
         }

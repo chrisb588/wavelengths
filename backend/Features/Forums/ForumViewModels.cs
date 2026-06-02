@@ -1,0 +1,29 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Wavelengths.Features.Forums;
+
+public class ForumSummaryViewModel
+{
+    public int Id { get; init; }
+    public required string Name { get; init; }
+    public string? Description { get; init; }
+    public int MemberCount { get; init; }
+    public int MaxCapacity { get; init; }
+    public IReadOnlyList<string> GenreNames { get; init; } = [];
+    public DateTime CreatedAt { get; init; }
+}
+
+public class CreateForumViewModel
+{
+    [Required, MaxLength(100)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? Description { get; set; }
+
+    [Required, Range(1, int.MaxValue, ErrorMessage = "Max capacity must be at least 1.")]
+    public int? MaxCapacity { get; set; }
+
+    public List<int> SelectedGenreIds { get; set; } = [];
+    public IReadOnlyList<Genre> AvailableGenres { get; set; } = [];
+}

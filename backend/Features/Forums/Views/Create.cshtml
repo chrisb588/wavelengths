@@ -1,0 +1,72 @@
+@model Wavelengths.Features.Forums.CreateForumViewModel
+@{
+    ViewData["Title"] = "New Forum";
+}
+
+<section class="mx-auto max-w-2xl px-6 py-12">
+    <div class="mb-8">
+        <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Forums</p>
+        <h1 class="mt-1 text-3xl font-bold tracking-tight text-paper">New Forum</h1>
+    </div>
+
+    <div class="rounded-2xl border border-ink-700 bg-ink-900 p-6">
+        <form asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="mb-5">
+                <label asp-for="Name" class="mb-1.5 block text-sm font-medium text-fog">
+                    Name <span class="text-flame-400">*</span>
+                </label>
+                <input asp-for="Name" type="text" placeholder="Give your forum a name"
+                       class="w-full rounded-xl bg-ink-800 border border-ink-700 px-4 py-2.5 text-fog placeholder:text-ink-400 transition focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40" />
+                <span asp-validation-for="Name" class="mt-1 block text-flame-400 text-sm"></span>
+            </div>
+
+            <div class="mb-5">
+                <label asp-for="Description" class="mb-1.5 block text-sm font-medium text-fog">
+                    Description <span class="text-ink-400 font-normal">(optional)</span>
+                </label>
+                <textarea asp-for="Description" rows="3" placeholder="What is this forum about?"
+                          class="w-full rounded-xl bg-ink-800 border border-ink-700 px-4 py-2.5 text-fog placeholder:text-ink-400 transition focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 resize-none"></textarea>
+                <span asp-validation-for="Description" class="mt-1 block text-flame-400 text-sm"></span>
+            </div>
+
+            <div class="mb-5">
+                <label asp-for="MaxCapacity" class="mb-1.5 block text-sm font-medium text-fog">
+                    Max capacity <span class="text-flame-400">*</span>
+                </label>
+                <input asp-for="MaxCapacity" type="number" min="1" placeholder="e.g. 50"
+                       class="w-full rounded-xl bg-ink-800 border border-ink-700 px-4 py-2.5 text-fog placeholder:text-ink-400 transition focus:border-teal-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40" />
+                <span asp-validation-for="MaxCapacity" class="mt-1 block text-flame-400 text-sm"></span>
+            </div>
+
+            @if (Model.AvailableGenres.Count > 0)
+            {
+                <div class="mb-6">
+                    <p class="mb-2 text-sm font-medium text-fog">Genres <span class="text-ink-400 font-normal">(optional)</span></p>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach (var genre in Model.AvailableGenres)
+                        {
+                            var isSelected = Model.SelectedGenreIds.Contains(genre.Id);
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="SelectedGenreIds" value="@genre.Id"
+                                       class="sr-only peer" @(isSelected ? "checked" : "") />
+                                <span class="rounded-full bg-ink-800 px-3 py-1 text-xs text-mint-200 ring-1 ring-ink-700 transition peer-checked:bg-teal-500 peer-checked:text-ink-950 peer-checked:ring-teal-500 select-none hover:ring-teal-500/60">
+                                    @genre.Name
+                                </span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="flex items-center gap-4">
+                <button type="submit"
+                        class="rounded-xl bg-flame-500 px-6 py-3 font-semibold text-ink-950 shadow-flame transition hover:bg-flame-400 active:bg-flame-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950">
+                    Create forum
+                </button>
+                <a asp-action="Index" class="text-sm text-ink-400 transition hover:text-fog">Cancel</a>
+            </div>
+        </form>
+    </div>
+</section>

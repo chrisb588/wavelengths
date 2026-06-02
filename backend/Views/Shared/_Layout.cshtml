@@ -13,7 +13,7 @@
                 Wavelengths
             </a>
             <div class="flex items-center gap-6 text-sm text-ink-400">
-                <a href="#" class="transition hover:text-paper">Forums</a>
+                <a asp-controller="Forums" asp-action="Index" class="transition hover:text-paper">Forums</a>
                 @if (User.Identity?.IsAuthenticated == true)
                 {
                     <a asp-controller="Profiles" asp-action="Index"
