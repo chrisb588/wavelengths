@@ -98,6 +98,28 @@ public class AuthControllerTests
     }
 
     [Fact]
+    public void Login_WithShowDialog_SetsShowDialogItemOnProperties()
+    {
+        // Arrange
+        var userManager = BuildUserManager();
+        var signInManager = BuildSignInManager(userManager);
+        var props = new AuthenticationProperties();
+        signInManager
+            .ConfigureExternalAuthenticationProperties(
+                Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>())
+            .Returns(props);
+
+        var controller = BuildController(signInManager, userManager);
+
+        // Act
+        var result = controller.Login(showDialog: true);
+
+        // Assert
+        var challenge = Assert.IsType<ChallengeResult>(result);
+        Assert.Equal("true", challenge.Properties?.Items["show_dialog"]);
+    }
+
+    [Fact]
     public async Task ExternalLoginCallback_FirstTimeSignIn_CreatesUserPersistsLoginAndSignsIn()
     {
         // Arrange
