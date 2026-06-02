@@ -14,7 +14,20 @@
             </a>
             <div class="flex items-center gap-6 text-sm text-ink-400">
                 <a href="#" class="transition hover:text-paper">Forums</a>
-                <a href="#" class="transition hover:text-paper">Sign in</a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <span class="font-medium text-fog">@(User.FindFirst("display_name")?.Value ?? User.Identity.Name)</span>
+                    <form method="post" asp-controller="Auth" asp-action="Logout" class="inline">
+                        <button type="submit"
+                                class="transition hover:text-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded">
+                            Sign out
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <a asp-controller="Auth" asp-action="Login" class="transition hover:text-paper">Sign in</a>
+                }
             </div>
         </nav>
     </header>

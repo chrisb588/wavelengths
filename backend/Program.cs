@@ -24,6 +24,10 @@ builder.Services
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
 
+// Adds DisplayName to the application cookie claims so views can display it.
+builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>,
+    ApplicationUserClaimsPrincipalFactory>();
+
 // Real-time chat transport. Hubs get mapped as the Chat feature is built.
 builder.Services.AddSignalR();
 
@@ -39,6 +43,17 @@ if (!string.IsNullOrWhiteSpace(spotifyClientId) && !string.IsNullOrWhiteSpace(sp
             options.ClientId = spotifyClientId;
             options.ClientSecret = spotifyClientSecret;
             options.SaveTokens = true;
+            options.Scope.Add("user-read-private");
+            options.Scope.Add("user-read-email");
+            options.Scope.Add("user-read-currently-playing");
+            options.Scope.Add("user-top-read");
+            options.AccessDeniedPath = "/Auth/AccessDenied";
+            options.Events.OnRemoteFailure = ctx =>
+            {
+                ctx.Response.Redirect("/Auth/AccessDenied");
+                ctx.HandleResponse();
+                return Task.CompletedTask;
+            };
         });
 }
 
