@@ -200,6 +200,37 @@
 
 ---
 
+## UC-16: Edit a Forum
+
+- **Actors:** User (forum owner)
+- **Goal:** Let the owner update a forum's details.
+- **Preconditions:** The user is signed in and is the owner of the forum.
+- **Main Flow:**
+  1. The owner opens the forum's edit page.
+  2. The owner updates the name, description, max capacity, or genre tags.
+  3. The owner submits the form.
+  4. The app saves the changes and returns to the forum page.
+- **Exceptions:**
+  - The name is empty, so the app asks for a name.
+  - The new max capacity is below the current member count, so the app rejects the change.
+  - The new max capacity exceeds 50, so the app rejects the change.
+
+---
+
+## UC-17: Delete a Forum
+
+- **Actors:** User (forum owner)
+- **Goal:** Let the owner permanently remove a forum.
+- **Preconditions:** The user is signed in, is the owner, and is the only member.
+- **Main Flow:**
+  1. The owner clicks "Delete forum".
+  2. The app removes the forum and all its messages.
+  3. The app returns the owner to their forums list.
+- **Exceptions:**
+  - Other members are still in the forum, so deletion is blocked.
+
+---
+
 ## UC-15: Request to Join a Forum
 - **Actors:** User, forum owner
 - **Goal:** Let the user ask to join a forum found while browsing.

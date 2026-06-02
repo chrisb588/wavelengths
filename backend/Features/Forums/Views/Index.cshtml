@@ -1,25 +1,41 @@
 @model IReadOnlyList<Wavelengths.Features.Forums.ForumSummaryViewModel>
 @{
-    ViewData["Title"] = "Forums";
+    ViewData["Title"] = "My Forums";
 }
 
 <section class="mx-auto max-w-5xl px-6 py-12">
     <div class="mb-8 flex items-center justify-between">
         <div>
             <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Community</p>
-            <h1 class="mt-1 text-3xl font-bold tracking-tight text-paper">Forums</h1>
+            <h1 class="mt-1 text-3xl font-bold tracking-tight text-paper">My Forums</h1>
         </div>
-        <a asp-controller="Forums" asp-action="Create"
-           class="rounded-xl bg-flame-500 px-6 py-3 font-semibold text-ink-950 shadow-flame transition hover:bg-flame-400 active:bg-flame-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950">
-            New forum
-        </a>
+        <div class="flex items-center gap-3">
+            <a asp-action="Browse"
+               class="rounded-xl border border-teal-500 px-5 py-2.5 text-sm font-semibold text-teal-500 transition hover:bg-teal-500 hover:text-ink-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">
+                Browse forums
+            </a>
+            <a asp-action="Create"
+               class="rounded-xl bg-flame-500 px-6 py-3 font-semibold text-ink-950 shadow-flame transition hover:bg-flame-400 active:bg-flame-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950">
+                New forum
+            </a>
+        </div>
     </div>
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="mb-6 rounded-xl border border-flame-500/40 bg-flame-500/10 px-4 py-3 text-sm text-flame-400">
+            @error
+        </div>
+    }
 
     @if (Model.Count == 0)
     {
         <div class="rounded-2xl border border-ink-700 bg-ink-900 p-12 text-center">
-            <p class="text-fog">No forums yet.</p>
-            <p class="mt-1 text-sm text-ink-400">Be the first to create one.</p>
+            <p class="text-fog">You haven't joined any forums yet.</p>
+            <p class="mt-1 text-sm text-ink-400">
+                <a asp-action="Browse" class="text-teal-500 hover:text-teal-400 transition">Browse forums</a>
+                to find one, or create your own.
+            </p>
         </div>
     }
     else
@@ -27,29 +43,51 @@
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             @foreach (var forum in Model)
             {
-                <a asp-action="Show" asp-route-id="@forum.Id"
-                   class="block rounded-2xl border border-ink-700 bg-ink-900 p-5 transition hover:border-ink-600 hover:shadow-teal">
-                    <h2 class="truncate text-lg font-semibold text-paper">@forum.Name</h2>
+                <div class="relative">
+                    <a asp-action="Show" asp-route-id="@forum.Id"
+                       class="block rounded-2xl border border-ink-700 bg-ink-900 p-5 transition hover:border-ink-600 hover:shadow-teal">
+                        <h2 class="truncate text-lg font-semibold text-paper">@forum.Name</h2>
 
-                    @if (!string.IsNullOrEmpty(forum.Description))
-                    {
-                        <p class="mt-1 line-clamp-2 text-sm text-fog">@forum.Description</p>
-                    }
+                        @if (!string.IsNullOrEmpty(forum.Description))
+                        {
+                            <p class="mt-1 line-clamp-2 text-sm text-fog">@forum.Description</p>
+                        }
 
-                    @if (forum.GenreNames.Count > 0)
-                    {
-                        <div class="mt-3 flex flex-wrap gap-2">
-                            @foreach (var genre in forum.GenreNames)
+                        @if (forum.GenreNames.Count > 0)
+                        {
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                @foreach (var genre in forum.GenreNames)
+                                {
+                                    <span class="rounded-full bg-ink-800 px-3 py-1 text-xs text-mint-200">@genre</span>
+                                }
+                            </div>
+                        }
+
+                        <div class="mt-4 flex items-center justify-between">
+                            <p class="text-xs text-ink-400">@forum.MemberCount / @forum.MaxCapacity members</p>
+                            @if (forum.IsOwner)
                             {
-                                <span class="rounded-full bg-ink-800 px-3 py-1 text-xs text-mint-200">@genre</span>
+                                <span class="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-medium text-teal-400">Owner</span>
                             }
                         </div>
-                    }
+                    </a>
 
-                    <p class="mt-4 text-xs text-ink-400">
-                        @forum.MemberCount / @forum.MaxCapacity members
-                    </p>
-                </a>
+                    @if (forum.IsOwner)
+                    {
+                        <div class="mt-2 flex gap-2 px-1">
+                            <a asp-action="Edit" asp-route-id="@forum.Id"
+                               class="text-xs text-ink-400 transition hover:text-fog">Edit</a>
+                            <form asp-action="Delete" asp-route-id="@forum.Id" method="post" class="inline">
+                                @Html.AntiForgeryToken()
+                                <button type="submit"
+                                        class="text-xs text-flame-500/70 transition hover:text-flame-400"
+                                        onclick="return confirm('Delete this forum? This cannot be undone.')">
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
             }
         </div>
     }

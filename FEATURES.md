@@ -7,10 +7,12 @@
 
 ## Chat Forums
 - Users can create a new chat forum.
-- Each forum has a name, short description, max capacity, and genre tags.
+- Each forum has a name, short description, max capacity (up to 50), and genre tags.
 - Users can open a forum and see its messages.
 - Users send messages in real time using SignalR.
 - New messages appear instantly for everyone in the forum.
+- Forum owners can edit the forum's name, description, max capacity, and genre tags.
+- Forum owners can delete a forum only when they are the sole member.
 
 ## Joining Forums
 - Users can browse for forums by name or genre.
