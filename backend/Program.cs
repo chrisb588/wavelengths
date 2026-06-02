@@ -28,6 +28,13 @@ builder.Services
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>,
     ApplicationUserClaimsPrincipalFactory>();
 
+// Ensures the HTTP→HTTPS redirect targets port 7281 (the dev HTTPS port from
+// launchSettings.json) rather than the default 443, which is never open locally.
+builder.Services.AddHttpsRedirection(options =>
+{
+    options.HttpsPort = builder.Configuration.GetValue<int?>("HttpsRedirection:Port") ?? 7281;
+});
+
 // Real-time chat transport. Hubs get mapped as the Chat feature is built.
 builder.Services.AddSignalR();
 
@@ -43,11 +50,22 @@ if (!string.IsNullOrWhiteSpace(spotifyClientId) && !string.IsNullOrWhiteSpace(sp
             options.ClientId = spotifyClientId;
             options.ClientSecret = spotifyClientSecret;
             options.SaveTokens = true;
+            options.UsePkce = true;
             options.Scope.Add("user-read-private");
             options.Scope.Add("user-read-email");
             options.Scope.Add("user-read-currently-playing");
             options.Scope.Add("user-top-read");
             options.AccessDeniedPath = "/Auth/AccessDenied";
+            // show_dialog=true is passed via AuthenticationProperties when the caller
+            // explicitly wants Spotify to prompt account selection (e.g. after a failure).
+            options.Events.OnRedirectToAuthorizationEndpoint = ctx =>
+            {
+                var uri = ctx.Properties.Items.TryGetValue("show_dialog", out var flag) && flag == "true"
+                    ? ctx.RedirectUri + "&show_dialog=true"
+                    : ctx.RedirectUri;
+                ctx.Response.Redirect(uri);
+                return Task.CompletedTask;
+            };
             options.Events.OnRemoteFailure = ctx =>
             {
                 ctx.Response.Redirect("/Auth/AccessDenied");

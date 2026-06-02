@@ -13,7 +13,7 @@
         You may have cancelled the request, or Spotify was unreachable. Please try again.
     </p>
     <div class="mt-10 flex items-center justify-center gap-4">
-        <a asp-controller="Auth" asp-action="Login"
+        <a asp-controller="Auth" asp-action="Login" asp-route-showDialog="true"
            class="rounded-xl bg-flame-500 px-6 py-3 font-semibold text-ink-950
                   shadow-flame transition hover:bg-flame-400 active:bg-flame-600
                   focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-400

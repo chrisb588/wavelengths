@@ -20,11 +20,13 @@ public class AuthController : Controller
     }
 
     [HttpGet]
-    public IActionResult Login(string? returnUrl = null)
+    public IActionResult Login(string? returnUrl = null, bool showDialog = false)
     {
         var redirectUrl = Url.Action(nameof(ExternalLoginCallback), "Auth", new { returnUrl });
         var properties = _signInManager.ConfigureExternalAuthenticationProperties(
             SpotifyAuthenticationDefaults.AuthenticationScheme, redirectUrl);
+        if (showDialog)
+            properties.Items["show_dialog"] = "true";
         return Challenge(properties, SpotifyAuthenticationDefaults.AuthenticationScheme);
     }
 
