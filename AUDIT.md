@@ -10,15 +10,47 @@
 | Feature area              | Status      | Notes                                                   |
 |---------------------------|-------------|---------------------------------------------------------|
 | Accounts & Authentication | Done        | UC-01 sign in, UC-02 sign out, basic profile            |
-| Chat Forums               | In progress | UC-03–05, UC-16, UC-17 done; genre/name filter (UC-14) pending |
-| Joining Forums            | In progress | Browse UI done; join request (UC-15) not yet implemented |
-| Inviting People           | Not started |                                                         |
+| Chat Forums               | In progress | UC-03–05, UC-14, UC-16, UC-17 done; Sharing Music remains |
+| Joining Forums            | Done        | UC-14 browse/filter, UC-15 join request + approval     |
+| Inviting People           | Done        | UC-06 invite link, UC-07 join via invite, UC-08 members |
 | Sharing Music in Chat     | Not started |                                                         |
 | Profiles                  | Done        | UC-12 own profile, UC-13 other user profile             |
 
 ## Completed
 
 _Reverse-chronological. Newest entries at the top of each feature area._
+
+### Joining Forums & Inviting People
+
+**Joining, browse/filter, invite links, and member list** _(2026-06-02)_
+
+- **What:** `GET /Forums/Browse?name=&genreId=` filters joinable forums by name
+  (contains) and/or genre. Users send a join request via `POST /Forums/RequestJoin/{id}`;
+  the forum owner reviews requests at `GET /Forums/PendingRequests/{id}` and approves or
+  declines each one — approval adds a `ForumMember` row and marks the request `Approved`.
+  Any forum member can view the shareable invite link at `GET /Forums/Invite/{id}` (link
+  is auto-created on first access); the owner can regenerate it. `GET /Forums/Join/{code}`
+  shows a confirmation page; `POST /Forums/Join/{code}` validates the code and capacity
+  then adds the user as a member. `GET /Forums/Members/{id}` lists all members (owner
+  first) for any forum member. Show page now surfaces Members, Invite, and Requests links
+  inline; My Forums cards show a pending-count badge for owners.
+- **Use cases:** UC-14 (browse + filter), UC-15 (request, approve, decline), UC-06
+  (invite link), UC-07 (join via invite), UC-08 (member list).
+- **Key files:** `backend/Features/Forums/ForumsController.cs`,
+  `backend/Features/Forums/ForumEntities.cs` (`Invite`, `JoinRequest`, `JoinRequestStatus`),
+  `backend/Core/Data/AppDbContext.cs`,
+  `backend/Core/Data/Migrations/20260602141010_AddInvitesAndJoinRequests.cs`,
+  `backend/Features/Forums/Views/Browse.cshtml`,
+  `backend/Features/Forums/Views/Members.cshtml` (new),
+  `backend/Features/Forums/Views/Invite.cshtml` (new),
+  `backend/Features/Forums/Views/PendingRequests.cshtml` (new),
+  `backend/Features/Forums/Views/Join.cshtml` (new),
+  `backend/Features/Forums/Views/JoinResult.cshtml` (new).
+- **Tests:** 31 new tests in `ForumsJoinInviteTests.cs` covering all four categories
+  for UC-14, UC-15, UC-06, UC-07, UC-08; full suite 82/82.
+- **Commits:** `b0320bc`.
+
+---
 
 ### Chat Forums
 
@@ -165,10 +197,13 @@ _Seeded from FEATURES.md; tick items as they ship._
   - [x] Real-time messaging via SignalR — UC-05
   - [x] Edit forum (name, description, capacity, genres) — UC-16
   - [x] Delete forum (owner only, sole member) — UC-17
-  - [ ] Browse/filter forums by name or genre — UC-14 (browse page done; search/filter not yet)
-- [ ] Joining Forums
-  - [ ] Request to join a forum — UC-15 (Browse UI exists; backend not implemented)
-- [ ] Inviting People — shareable invite link/code, join via link, member list (UC-06, UC-07, UC-08)
+  - [x] Browse/filter forums by name or genre — UC-14
+- [x] Joining Forums
+  - [x] Request to join a forum — UC-15
+- [x] Inviting People
+  - [x] Shareable invite link/code — UC-06
+  - [x] Join via invite link — UC-07
+  - [x] View member list — UC-08
 - [ ] Sharing Music in Chat — in-chat song search, post song, embedded Spotify player (UC-09, UC-10, UC-11)
 - [x] Profiles — own profile (now-playing, top artists, top tracks), other user profile (limited: avatar only)
 
@@ -182,8 +217,8 @@ _Seeded from FEATURES.md; tick items as they ship._
 - **Existing sessions won't have a stored access token** — users signed in before
   `368f207` must sign out and back in before their profile page can fetch live
   Spotify data.
-- Chat Forums has no automated tests — the controller logic (create, edit, delete,
-  membership checks) is untested; consider adding unit tests before the feature is
-  marked Done.
-- Browse page (UC-14) shows joinable forums but has no name/genre filter yet.
-- "Request to join" button on Browse is a disabled placeholder; UC-15 backend not implemented.
+- Chat Forums has no automated tests for UC-03/04/05/16/17 (create, view, messaging,
+  edit, delete); the join/invite tests (UC-14/15/06/07/08) are covered. Consider
+  backfilling before marking Chat Forums Done.
+- Invite links never expire by default (`ExpiresAt = null`); expiry UI is not exposed.
+  If time-limited invites are needed, that's a future enhancement.
