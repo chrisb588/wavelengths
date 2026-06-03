@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.SignalR;
 using NSubstitute;
 using System.Security.Claims;
 using Wavelengths.Core.Identity;
+using Wavelengths.Core.Services;
 using Wavelengths.Features.Forums;
 using Wavelengths.Tests.Infrastructure;
 
@@ -56,7 +57,9 @@ public class ForumsControllerTests
             [new Claim(ClaimTypes.NameIdentifier, userId)], "TestAuth");
         var principal = new ClaimsPrincipal(identity);
 
-        var controller = new ForumsController(db, userManager, hubContext)
+        var spotify = Substitute.For<ISpotifyService>();
+
+        var controller = new ForumsController(db, userManager, hubContext, spotify)
         {
             ControllerContext = new ControllerContext
             {

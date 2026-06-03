@@ -452,6 +452,41 @@ namespace Wavelengths.Core.Data.Migrations
                     b.ToTable("Messages");
                 });
 
+            modelBuilder.Entity("Wavelengths.Features.Forums.SharedSong", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AlbumArtUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ArtistName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MessageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SpotifyTrackId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpotifyUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TrackName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageId")
+                        .IsUnique();
+
+                    b.ToTable("SharedSongs");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -601,6 +636,17 @@ namespace Wavelengths.Core.Data.Migrations
                     b.Navigation("Sender");
                 });
 
+            modelBuilder.Entity("Wavelengths.Features.Forums.SharedSong", b =>
+                {
+                    b.HasOne("Wavelengths.Features.Forums.Message", "Message")
+                        .WithOne("Song")
+                        .HasForeignKey("Wavelengths.Features.Forums.SharedSong", "MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
             modelBuilder.Entity("Wavelengths.Features.Forums.Forum", b =>
                 {
                     b.Navigation("ForumGenres");
@@ -617,6 +663,11 @@ namespace Wavelengths.Core.Data.Migrations
             modelBuilder.Entity("Wavelengths.Features.Forums.Genre", b =>
                 {
                     b.Navigation("ForumGenres");
+                });
+
+            modelBuilder.Entity("Wavelengths.Features.Forums.Message", b =>
+                {
+                    b.Navigation("Song");
                 });
 #pragma warning restore 612, 618
         }

@@ -120,6 +120,49 @@
                             <p class="rounded-full bg-ink-800 px-3 py-1 text-xs text-ink-400">@message.Content</p>
                         </div>
                     }
+                    else if (message.Type == MessageType.Song && message.Song != null)
+                    {
+                        var song = message.Song;
+                        var isOwn = message.SenderId == Model.CurrentUserId;
+                        @* Song message *@
+                        <div class="@(isOwn ? "flex justify-end" : "flex flex-col items-start")">
+                            @if (!isOwn)
+                            {
+                                <span class="mb-1 ml-1 text-xs font-semibold text-teal-500">@message.SenderDisplayName</span>
+                            }
+                            <div class="w-72 lg:w-80">
+                                <div class="rounded-2xl bg-ink-900 border border-ink-700 p-4 shadow-flame">
+                                    <p class="text-xs font-semibold uppercase tracking-widest text-amber-300">Shared a song</p>
+                                    <div class="mt-2 flex items-center gap-3">
+                                        @if (song.AlbumArtUrl != null)
+                                        {
+                                            <img src="@song.AlbumArtUrl" alt="Album art" class="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                                        }
+                                        <div class="min-w-0">
+                                            <p class="truncate font-semibold text-paper text-sm">@song.TrackName</p>
+                                            <p class="truncate text-xs text-ink-400">@song.ArtistName</p>
+                                        </div>
+                                    </div>
+                                    <iframe class="mt-3 w-full rounded-xl"
+                                            src="https://open.spotify.com/embed/track/@song.SpotifyTrackId?utm_source=generator&theme=0"
+                                            height="80"
+                                            frameborder="0"
+                                            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                                            loading="lazy"
+                                            title="@song.TrackName by @song.ArtistName">
+                                    </iframe>
+                                    @if (!string.IsNullOrEmpty(song.SpotifyUrl))
+                                    {
+                                        <a href="@song.SpotifyUrl" target="_blank" rel="noopener noreferrer"
+                                           class="mt-2 inline-block text-xs text-teal-500 underline-offset-2 hover:underline hover:text-teal-400">
+                                            Open in Spotify ↗
+                                        </a>
+                                    }
+                                </div>
+                                <p class="mt-1 @(isOwn ? "text-right" : "") text-xs text-ink-400">@message.CreatedAt.ToString("h:mm tt")</p>
+                            </div>
+                        </div>
+                    }
                     else if (message.SenderId == Model.CurrentUserId)
                     {
                         @* Own message — right aligned *@
@@ -147,7 +190,32 @@
             }
         </div>
 
+        @* Song search panel *@
+        <div id="song-search-panel" class="mt-4 hidden rounded-2xl border border-ink-700 bg-ink-900 p-4">
+            <div class="flex items-center gap-3">
+                <input id="song-search-input" type="text"
+                       placeholder="Search for a song…"
+                       autocomplete="off"
+                       class="flex-1 rounded-xl bg-ink-800 border border-ink-700 px-4 py-2
+                              text-fog placeholder:text-ink-400 transition text-sm
+                              focus:border-teal-500 focus:outline-none
+                              focus-visible:ring-2 focus-visible:ring-teal-500/40" />
+                <button id="song-search-close"
+                        class="rounded-xl px-3 py-2 text-sm font-medium text-ink-400 transition hover:text-paper">
+                    ✕
+                </button>
+            </div>
+            <div id="song-search-results" class="mt-3 flex flex-col gap-2"></div>
+        </div>
+
         <form id="send-form" class="mt-4 flex gap-3" novalidate>
+            <button type="button" id="share-song-btn"
+                    title="Share a song"
+                    class="shrink-0 rounded-xl border border-ink-700 bg-ink-800 px-3 py-2.5 text-amber-300
+                           transition hover:border-ink-600 hover:text-paper
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40">
+                &#9835;
+            </button>
             <input id="message-input" type="text"
                    placeholder="Say something…"
                    maxlength="2000"
@@ -187,6 +255,11 @@
 
     connection.on("ReceiveMessage", function (msg) {
         appendMessage(msg);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
+
+    connection.on("ReceiveSong", function (msg) {
+        appendSong(msg);
         messagesEl.scrollTop = messagesEl.scrollHeight;
     });
 
@@ -311,6 +384,135 @@
         div.className = "flex justify-center py-1";
         div.innerHTML = `<p class="rounded-full bg-ink-800 px-3 py-1 text-xs text-ink-400">${escHtml(text)}</p>`;
         messagesEl.appendChild(div);
+    }
+
+    function appendSong(msg) {
+        const noMessages = messagesEl.querySelector("[data-empty]");
+        if (noMessages) noMessages.remove();
+
+        const isOwn = msg.senderId === currentUserId;
+        const div = document.createElement("div");
+        div.className = isOwn ? "flex justify-end" : "flex flex-col items-start";
+
+        const albumArtHtml = msg.albumArtUrl
+            ? `<img src="${escHtml(msg.albumArtUrl)}" alt="Album art" class="h-10 w-10 shrink-0 rounded-lg object-cover" />`
+            : '';
+        const spotifyLinkHtml = msg.spotifyUrl
+            ? `<a href="${escHtml(msg.spotifyUrl)}" target="_blank" rel="noopener noreferrer"
+                  class="mt-2 inline-block text-xs text-teal-500 underline-offset-2 hover:underline hover:text-teal-400">
+                  Open in Spotify &#8599;
+               </a>`
+            : '';
+        const senderHtml = isOwn ? '' : `<span class="mb-1 ml-1 text-xs font-semibold text-teal-500">${escHtml(msg.senderDisplayName)}</span>`;
+        const timeAlign = isOwn ? 'text-right' : '';
+
+        div.innerHTML = `
+            ${senderHtml}
+            <div class="w-72 lg:w-80">
+                <div class="rounded-2xl bg-ink-900 border border-ink-700 p-4 shadow-flame">
+                    <p class="text-xs font-semibold uppercase tracking-widest text-amber-300">Shared a song</p>
+                    <div class="mt-2 flex items-center gap-3">
+                        ${albumArtHtml}
+                        <div class="min-w-0">
+                            <p class="truncate font-semibold text-paper text-sm">${escHtml(msg.trackName)}</p>
+                            <p class="truncate text-xs text-ink-400">${escHtml(msg.artistName)}</p>
+                        </div>
+                    </div>
+                    <iframe class="mt-3 w-full rounded-xl"
+                            src="https://open.spotify.com/embed/track/${escHtml(msg.spotifyTrackId)}?utm_source=generator&theme=0"
+                            height="80" frameborder="0"
+                            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                            loading="lazy"
+                            title="${escHtml(msg.trackName)} by ${escHtml(msg.artistName)}">
+                    </iframe>
+                    ${spotifyLinkHtml}
+                </div>
+                <p class="mt-1 ${timeAlign} text-xs text-ink-400">${escHtml(msg.createdAt)}</p>
+            </div>`;
+
+        messagesEl.appendChild(div);
+    }
+
+    // ── Song search ──────────────────────────────────────────────────────────
+
+    const songPanel = document.getElementById("song-search-panel");
+    const songSearchInput = document.getElementById("song-search-input");
+    const songResults = document.getElementById("song-search-results");
+
+    document.getElementById("share-song-btn").addEventListener("click", function () {
+        songPanel.classList.toggle("hidden");
+        if (!songPanel.classList.contains("hidden")) songSearchInput.focus();
+    });
+
+    document.getElementById("song-search-close").addEventListener("click", function () {
+        songPanel.classList.add("hidden");
+        songSearchInput.value = "";
+        songResults.innerHTML = "";
+    });
+
+    let searchTimeout = null;
+    songSearchInput.addEventListener("input", function () {
+        clearTimeout(searchTimeout);
+        const q = this.value.trim();
+        if (!q) { songResults.innerHTML = ""; return; }
+        songResults.innerHTML = `<p class="text-xs text-ink-400">Searching…</p>`;
+        searchTimeout = setTimeout(() => fetchSongs(q), 350);
+    });
+
+    async function fetchSongs(q) {
+        try {
+            const res = await fetch(`/Forums/SearchSongs?q=${encodeURIComponent(q)}&forumId=${forumId}`);
+            const data = await res.json();
+
+            if (data.error) {
+                songResults.innerHTML = `<p class="text-xs text-flame-400">${escHtml(data.error)}</p>`;
+                return;
+            }
+            if (!data.tracks || data.tracks.length === 0) {
+                songResults.innerHTML = `<p class="text-xs text-ink-400">No songs found.</p>`;
+                return;
+            }
+
+            songResults.innerHTML = "";
+            data.tracks.forEach(track => {
+                const card = document.createElement("button");
+                card.type = "button";
+                card.className = "flex w-full items-center gap-3 rounded-xl bg-ink-800 border border-ink-700 px-3 py-2.5 text-left transition hover:border-ink-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40";
+                const artHtml = track.albumArtUrl
+                    ? `<img src="${escHtml(track.albumArtUrl)}" alt="" class="h-9 w-9 shrink-0 rounded-lg object-cover" />`
+                    : `<div class="h-9 w-9 shrink-0 rounded-lg bg-ink-700"></div>`;
+                card.innerHTML = `
+                    ${artHtml}
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-semibold text-paper">${escHtml(track.trackName)}</p>
+                        <p class="truncate text-xs text-ink-400">${escHtml(track.artistName)}</p>
+                    </div>
+                    <span class="ml-auto shrink-0 text-xs text-teal-500">Share</span>`;
+                card.addEventListener("click", () => shareSong(track));
+                songResults.appendChild(card);
+            });
+        } catch {
+            songResults.innerHTML = `<p class="text-xs text-flame-400">Could not reach Spotify. Try again.</p>`;
+        }
+    }
+
+    async function shareSong(track) {
+        if (connection.state !== signalR.HubConnectionState.Connected) {
+            statusEl.textContent = "Not connected. Please wait…";
+            statusEl.classList.remove("hidden");
+            return;
+        }
+        try {
+            await connection.invoke("SendSong", forumId,
+                track.spotifyTrackId, track.trackName, track.artistName,
+                track.albumArtUrl ?? null, track.spotifyUrl ?? null);
+            songPanel.classList.add("hidden");
+            songSearchInput.value = "";
+            songResults.innerHTML = "";
+        } catch {
+            statusEl.textContent = "Failed to share song.";
+            statusEl.classList.remove("hidden");
+        }
     }
 
     function showToast(message) {

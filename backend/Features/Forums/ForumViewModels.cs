@@ -72,6 +72,15 @@ public class ForumDetailViewModel
     public string CurrentUserId { get; init; } = string.Empty;
 }
 
+public class SharedSongViewModel
+{
+    public string SpotifyTrackId { get; init; } = string.Empty;
+    public string TrackName { get; init; } = string.Empty;
+    public string ArtistName { get; init; } = string.Empty;
+    public string? AlbumArtUrl { get; init; }
+    public string? SpotifyUrl { get; init; }
+}
+
 public class MessageViewModel
 {
     public int Id { get; init; }
@@ -80,6 +89,7 @@ public class MessageViewModel
     public required string Content { get; init; }
     public MessageType Type { get; init; }
     public DateTime CreatedAt { get; init; }
+    public SharedSongViewModel? Song { get; init; }
 }
 
 public class MembersViewModel

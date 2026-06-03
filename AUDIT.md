@@ -3,22 +3,98 @@
 > Running record of what has been built, what changed, and what remains.
 > Maintained via the `audit-changes` skill. Read this first to catch up.
 
-**Last updated:** 2026-06-02 (session 2)
+**Last updated:** 2026-06-03 (music sharing)
 
 ## Status at a glance
 
 | Feature area              | Status      | Notes                                                   |
 |---------------------------|-------------|---------------------------------------------------------|
 | Accounts & Authentication | Done        | UC-01 sign in, UC-02 sign out, basic profile            |
-| Chat Forums               | In progress | UC-03–05, UC-14, UC-16–19 done; real-time forum events; Sharing Music remains |
+| Chat Forums               | In progress | UC-03–05, UC-14, UC-16–19 done; UC-03/17 lack unit tests |
 | Joining Forums            | Done        | UC-14 browse/filter, UC-15 join request + approval     |
 | Inviting People           | Done        | UC-06 invite link, UC-07 join via invite, UC-08 members |
-| Sharing Music in Chat     | Not started |                                                         |
-| Profiles                  | Done        | UC-12 own profile, UC-13 other user profile             |
+| Sharing Music in Chat     | Done        | UC-09 search, UC-10 post song, UC-11 embedded player   |
+| Profiles                  | Done        | UC-12 own profile, UC-13 other user full Spotify data   |
 
 ## Completed
 
 _Reverse-chronological. Newest entries at the top of each feature area._
+
+### Sharing Music in Chat
+
+**In-chat song search, post song, embedded Spotify player** _(2026-06-03)_
+
+- **What:** Users can now find and share songs directly in the forum chat.
+  A music-note button (♫) next to the message input opens a song search panel.
+  Typing in the panel hits `GET /Forums/SearchSongs?q=&forumId=` which calls
+  `SpotifyService.SearchTracksAsync` with the current user's stored Spotify token
+  and returns up to 5 matching tracks as JSON (UC-09). Clicking a result invokes
+  `ChatHub.SendSong` via SignalR, which saves a `Message` (Type = Song) + a linked
+  `SharedSong` row to the DB and broadcasts a `ReceiveSong` event to all forum
+  members (UC-10). Song messages render as a flame-glow card showing album art,
+  track name, artist, and an embedded `open.spotify.com/embed/track/{id}` iframe
+  (compact 80 px player). An "Open in Spotify" fallback link is always shown for
+  cases where embedding is restricted (UC-11). Both server-side rendering (page load)
+  and real-time rendering (SignalR) use the same card layout.
+- **Use cases:** UC-09 (song search), UC-10 (post song), UC-11 (play snippet).
+- **Key files:**
+  `backend/Features/Forums/ForumEntities.cs` (`SharedSong` entity, `Message.Song` nav),
+  `backend/Core/Data/AppDbContext.cs` (`SharedSongs` DbSet, one-to-one Fluent config),
+  `backend/Core/Data/Migrations/20260603091404_AddSharedSong.cs`,
+  `backend/Core/Services/SpotifyService.cs` (`SearchTracksAsync`, `SpotifySearchTrack` record),
+  `backend/Features/Forums/ForumViewModels.cs` (`SharedSongViewModel`, `MessageViewModel.Song`),
+  `backend/Features/Forums/ForumsController.cs` (`SearchSongs`, updated `Show`),
+  `backend/Features/Forums/ChatHub.cs` (`SendSong`),
+  `backend/Features/Forums/Views/Show.cshtml` (song card rendering, search panel, `ReceiveSong` JS handler).
+- **Tests:** 16 new tests in `MusicSharingTests.cs` covering all four categories for
+  UC-09, UC-10, UC-11 (expected behavior, exceptions, errors, alternative flows).
+  All 114 tests pass.
+
+---
+
+### Profiles — full Spotify data on other users' profiles
+
+**Other-user profile now shows currently playing, top artists, top tracks** _(2026-06-03)_
+
+- **What:** `GET /Profiles/Show/{id}` previously displayed only avatar and name because the
+  Spotify private endpoints (`me/top/artists`, `me/top/tracks`, `me/player/currently-playing`)
+  require the token owner's credentials. The controller now retrieves the **target user's**
+  stored Spotify access token from the Identity store and calls all three endpoints in
+  parallel. The rendered `Show` view now matches `Index.cshtml` — Now Playing, Top Artists,
+  and Top Tracks — with a `SpotifyUnavailable` fallback when no token is stored.
+- **Use cases:** UC-13 (view another user's profile — now fully implemented).
+- **Key files:** `backend/Features/Profiles/ProfilesController.cs` (`Show`),
+  `backend/Features/Profiles/Views/Show.cshtml`.
+- **Tests:** Updated 2 tests in `ProfilesControllerTests.cs` to mock the target user's token
+  instead of the current user's token, and to stub the additional Spotify calls. All 98 tests
+  pass.
+- **Commits:** `6346d0e`.
+
+---
+
+### Chat Forums — persistent system messages in chat
+
+**Forum events (join, leave, remove, edit) now persist as system messages in the chat** _(2026-06-03)_
+
+- **What:** Added `MessageType.System = 2` to the `MessageType` enum (no migration needed —
+  SQLite stores the integer). When a member joins (via invite or approved request), leaves,
+  is removed, or the forum details are edited, the controller saves a `System` message to the
+  DB using the acting user's ID as `SenderId`, then broadcasts a `SystemMessage` SignalR
+  event. The chat view renders system messages as centred pill labels
+  (`<p class="rounded-full bg-ink-800 px-3 py-1 text-xs text-ink-400">`) inline between
+  regular messages — matching the Facebook Messenger / iMessage event style. Real-time
+  clients receive the same pill via the new `connection.on("SystemMessage", …)` handler.
+- **Why:** Forum membership changes and edits previously only surfaced as transient toasts;
+  there was no persistent record of events in the chat timeline.
+- **Key files:** `backend/Features/Forums/ForumEntities.cs` (`MessageType.System`),
+  `backend/Features/Forums/ForumViewModels.cs` (`MessageViewModel.Type`),
+  `backend/Features/Forums/ForumsController.cs` (`BroadcastSystemMessageAsync`,
+  `JoinPost`, `ApproveRequest`, `RemoveMember`, `LeaveForum`, `Edit POST`),
+  `backend/Features/Forums/Views/Show.cshtml` (system message Razor branch + JS handler).
+- **Tests:** No new test file; existing 98 tests pass unchanged.
+- **Commits:** `6346d0e`.
+
+---
 
 ### Chat Forums — real-time forum events, leave forum, removed-member redirect
 
@@ -56,7 +132,7 @@ _Reverse-chronological. Newest entries at the top of each feature area._
   updated `ForumsControllerTests.cs` and `ForumsJoinInviteTests.cs` to pass `IHubContext`
   and fix the stale `Show_WhenUserIsNotMember_ReturnsForbid` assertion. All 66 forum
   tests pass (98 total).
-- **Commits:** uncommitted.
+- **Commits:** `a4d8a2b`.
 
 ---
 
@@ -279,8 +355,8 @@ _Seeded from FEATURES.md; tick items as they ship._
   - [x] Shareable invite link/code — UC-06
   - [x] Join via invite link — UC-07
   - [x] View member list — UC-08
-- [ ] Sharing Music in Chat — in-chat song search, post song, embedded Spotify player (UC-09, UC-10, UC-11)
-- [x] Profiles — own profile (now-playing, top artists, top tracks), other user profile (limited: avatar only)
+- [x] Sharing Music in Chat — in-chat song search (UC-09), post song (UC-10), embedded Spotify player (UC-11)
+- [x] Profiles — own profile (now-playing, top artists, top tracks), other user profile (full Spotify data via stored token)
 
 ## Known gaps & follow-ups
 
@@ -289,9 +365,11 @@ _Seeded from FEATURES.md; tick items as they ship._
   app is moved to production.
 - Dev OAuth callback redirect URIs in the Spotify dashboard must stay in sync
   with the ports in `launchSettings.json`.
-- **Existing sessions won't have a stored access token** — users signed in before
-  `368f207` must sign out and back in before their profile page can fetch live
-  Spotify data.
+- **Stored tokens required for all Spotify profile data** — users signed in before
+  `368f207` must sign out and back in before any profile page (own or other user)
+  can fetch live Spotify data. Viewing another user's profile also requires that
+  the target user has a stored token (i.e., has signed in at least once since
+  token persistence was added).
 - Chat Forums still lacks automated tests for UC-03/17 (create, delete) and for the
   ChatHub `SendMessage` path. UC-04, UC-05 (SignalR broadcasts), UC-16, UC-18, UC-19
   now have unit tests. Consider backfilling UC-03/17 before marking Chat Forums Done.

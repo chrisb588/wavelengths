@@ -20,6 +20,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<ForumGenre> ForumGenres => Set<ForumGenre>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<SharedSong> SharedSongs => Set<SharedSong>();
     public DbSet<Invite> Invites => Set<Invite>();
     public DbSet<JoinRequest> JoinRequests => Set<JoinRequest>();
 
@@ -113,6 +114,17 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 .WithMany()
                 .HasForeignKey(m => m.SenderId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(m => m.Song)
+                .WithOne(s => s.Message)
+                .HasForeignKey<SharedSong>(s => s.MessageId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // SharedSong
+        builder.Entity<SharedSong>(e =>
+        {
+            e.HasIndex(s => s.MessageId).IsUnique();
         });
 
         // Seed genres

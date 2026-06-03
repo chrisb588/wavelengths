@@ -125,4 +125,20 @@ public class Message
     public string? Content { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public SharedSong? Song { get; set; }
+}
+
+public class SharedSong
+{
+    public int Id { get; set; }
+
+    public int MessageId { get; set; }
+    public Message Message { get; set; } = null!;
+
+    public string SpotifyTrackId { get; set; } = string.Empty;
+    public string TrackName { get; set; } = string.Empty;
+    public string ArtistName { get; set; } = string.Empty;
+    public string? AlbumArtUrl { get; set; }
+    public string? SpotifyUrl { get; set; }
 }

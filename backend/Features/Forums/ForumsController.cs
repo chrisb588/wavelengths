@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Wavelengths.Core.Data;
 using Wavelengths.Core.Identity;
+using Wavelengths.Core.Services;
 
 namespace Wavelengths.Features.Forums;
 
@@ -12,7 +13,8 @@ namespace Wavelengths.Features.Forums;
 public class ForumsController(
     AppDbContext db,
     UserManager<ApplicationUser> userManager,
-    IHubContext<ChatHub> hubContext) : Controller
+    IHubContext<ChatHub> hubContext,
+    ISpotifyService spotify) : Controller
 {
     // GET /Forums — forums the current user has joined or owns
     public async Task<IActionResult> Index()
@@ -517,6 +519,7 @@ public class ForumsController(
             .Include(f => f.ForumGenres).ThenInclude(fg => fg.Genre)
             .Include(f => f.Members)
             .Include(f => f.Messages).ThenInclude(m => m.Sender)
+            .Include(f => f.Messages).ThenInclude(m => m.Song)
             .FirstOrDefaultAsync(f => f.Id == id);
 
         if (forum is null) return NotFound();
@@ -552,6 +555,14 @@ public class ForumsController(
                     Content = m.Content ?? string.Empty,
                     Type = m.Type,
                     CreatedAt = m.CreatedAt,
+                    Song = m.Song == null ? null : new SharedSongViewModel
+                    {
+                        SpotifyTrackId = m.Song.SpotifyTrackId,
+                        TrackName = m.Song.TrackName,
+                        ArtistName = m.Song.ArtistName,
+                        AlbumArtUrl = m.Song.AlbumArtUrl,
+                        SpotifyUrl = m.Song.SpotifyUrl,
+                    },
                 })
                 .ToList(),
             CreatedAt = forum.CreatedAt,
@@ -712,6 +723,45 @@ public class ForumsController(
 
         TempData["Success"] = $"You have left \"{forum.Name}\".";
         return RedirectToAction(nameof(Index));
+    }
+
+    // GET /Forums/SearchSongs?q=&forumId= — UC-09: search Spotify for a song
+    [HttpGet]
+    public async Task<IActionResult> SearchSongs(string? q, int forumId)
+    {
+        if (string.IsNullOrWhiteSpace(q))
+            return Json(new { tracks = Array.Empty<object>() });
+
+        var userId = userManager.GetUserId(User)!;
+        var isMember = await db.ForumMembers
+            .AnyAsync(m => m.ForumId == forumId && m.UserId == userId);
+        if (!isMember) return Forbid();
+
+        var user = await userManager.GetUserAsync(User);
+        var accessToken = await userManager.GetAuthenticationTokenAsync(user!, "Spotify", "access_token");
+
+        if (string.IsNullOrEmpty(accessToken))
+            return Json(new { error = "Spotify is not connected to your account." });
+
+        try
+        {
+            var results = await spotify.SearchTracksAsync(accessToken, q, 5);
+            return Json(new
+            {
+                tracks = results.Select(t => new
+                {
+                    spotifyTrackId = t.SpotifyTrackId,
+                    trackName = t.TrackName,
+                    artistName = t.ArtistName,
+                    albumArtUrl = t.AlbumArtUrl,
+                    spotifyUrl = t.SpotifyUrl,
+                }),
+            });
+        }
+        catch (HttpRequestException)
+        {
+            return Json(new { error = "Spotify is unavailable. Please try again." });
+        }
     }
 
     private static string GenerateInviteCode() => Guid.NewGuid().ToString("N");

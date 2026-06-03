@@ -26,12 +26,20 @@ public sealed record SpotifyPublicUser(
     string? DisplayName,
     string? ImageUrl);
 
+public sealed record SpotifySearchTrack(
+    string SpotifyTrackId,
+    string TrackName,
+    string ArtistName,
+    string? AlbumArtUrl,
+    string? SpotifyUrl);
+
 public interface ISpotifyService
 {
     Task<SpotifyCurrentlyPlaying?> GetCurrentlyPlayingAsync(string accessToken);
     Task<IReadOnlyList<SpotifyArtist>> GetTopArtistsAsync(string accessToken, int limit = 5);
     Task<IReadOnlyList<SpotifyTrack>> GetTopTracksAsync(string accessToken, int limit = 5);
     Task<SpotifyPublicUser?> GetPublicUserAsync(string accessToken, string spotifyId);
+    Task<IReadOnlyList<SpotifySearchTrack>> SearchTracksAsync(string accessToken, string query, int limit = 5);
 }
 
 public sealed class SpotifyService(HttpClient http) : ISpotifyService
@@ -90,6 +98,24 @@ public sealed class SpotifyService(HttpClient http) : ISpotifyService
             t.ExternalUrls?.Spotify ?? string.Empty)).ToList();
     }
 
+    public async Task<IReadOnlyList<SpotifySearchTrack>> SearchTracksAsync(string accessToken, string query, int limit = 5)
+    {
+        var encoded = Uri.EscapeDataString(query);
+        using var req = BuildRequest(HttpMethod.Get, $"search?q={encoded}&type=track&limit={limit}", accessToken);
+        var resp = await http.SendAsync(req);
+        resp.EnsureSuccessStatusCode();
+
+        var root = await ReadAsync<SearchResponse>(resp);
+        if (root?.Tracks?.Items is null) return [];
+
+        return root.Tracks.Items.Select(t => new SpotifySearchTrack(
+            t.Id,
+            t.Name,
+            string.Join(", ", t.Artists.Select(a => a.Name)),
+            PickImage(t.Album?.Images),
+            t.ExternalUrls?.Spotify)).ToList();
+    }
+
     public async Task<SpotifyPublicUser?> GetPublicUserAsync(string accessToken, string spotifyId)
     {
         using var req = BuildRequest(HttpMethod.Get, $"users/{Uri.EscapeDataString(spotifyId)}", accessToken);
@@ -143,10 +169,21 @@ public sealed class SpotifyService(HttpClient http) : ISpotifyService
 
     private sealed class TrackItem
     {
+        public string Id { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public ArtistItem[] Artists { get; set; } = [];
         public AlbumItem? Album { get; set; }
         public ExternalUrls? ExternalUrls { get; set; }
+    }
+
+    private sealed class SearchResponse
+    {
+        public TracksContainer? Tracks { get; set; }
+    }
+
+    private sealed class TracksContainer
+    {
+        public TrackItem[]? Items { get; set; }
     }
 
     private sealed class AlbumItem
