@@ -202,6 +202,7 @@ public class ForumsController(
             displayName = approvedDisplayName,
             memberCount = request.Forum.Members.Count + 1,
         });
+        await BroadcastSystemMessageAsync(request.ForumId, request.UserId, $"{approvedDisplayName} joined the forum.");
 
         return RedirectToAction(nameof(PendingRequests), new { id = request.ForumId });
     }
@@ -377,6 +378,7 @@ public class ForumsController(
             displayName = joiningDisplayName,
             memberCount = invite.Forum.Members.Count + 1,
         });
+        await BroadcastSystemMessageAsync(invite.ForumId, userId, $"{joiningDisplayName} joined the forum.");
 
         return RedirectToAction(nameof(Show), new { id = invite.ForumId });
     }
@@ -451,6 +453,7 @@ public class ForumsController(
                 displayName = removedDisplayName,
                 memberCount = newMemberCount,
             });
+            await BroadcastSystemMessageAsync(forumId, userId, $"{removedDisplayName} was removed from the forum.");
         }
 
         return RedirectToAction(nameof(Members), new { id = forumId });
@@ -547,6 +550,7 @@ public class ForumsController(
                     SenderId = m.SenderId,
                     SenderDisplayName = m.Sender.DisplayName ?? m.Sender.UserName ?? "Unknown",
                     Content = m.Content ?? string.Empty,
+                    Type = m.Type,
                     CreatedAt = m.CreatedAt,
                 })
                 .ToList(),
@@ -639,6 +643,7 @@ public class ForumsController(
             maxCapacity = forum.MaxCapacity,
             genres = genreNames,
         });
+        await BroadcastSystemMessageAsync(id, userId, "Forum details were updated.");
 
         return RedirectToAction(nameof(Show), new { id = forum.Id });
     }
@@ -703,10 +708,25 @@ public class ForumsController(
             displayName,
             memberCount = newMemberCount,
         });
+        await BroadcastSystemMessageAsync(id, userId, $"{displayName} left the forum.");
 
         TempData["Success"] = $"You have left \"{forum.Name}\".";
         return RedirectToAction(nameof(Index));
     }
 
     private static string GenerateInviteCode() => Guid.NewGuid().ToString("N");
+
+    private async Task BroadcastSystemMessageAsync(int forumId, string actorUserId, string text)
+    {
+        db.Messages.Add(new Message
+        {
+            ForumId   = forumId,
+            SenderId  = actorUserId,
+            Type      = MessageType.System,
+            Content   = text,
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        await hubContext.Clients.Group($"forum-{forumId}").SendAsync("SystemMessage", new { text });
+    }
 }

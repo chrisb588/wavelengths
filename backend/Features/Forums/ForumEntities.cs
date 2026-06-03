@@ -106,6 +106,7 @@ public enum MessageType
 {
     Text = 0,
     Song = 1,
+    System = 2,
 }
 
 public class Message

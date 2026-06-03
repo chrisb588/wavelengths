@@ -54,22 +54,38 @@ public class ProfilesController(
         if (current?.UserName == id)
             return RedirectToAction(nameof(Index));
 
-        string? avatarUrl = null;
-        if (current is not null && !string.IsNullOrEmpty(target.SpotifyId))
+        if (!string.IsNullOrEmpty(target.SpotifyId))
         {
-            var token = await userManager.GetAuthenticationTokenAsync(current, "Spotify", "access_token");
+            var token = await userManager.GetAuthenticationTokenAsync(target, "Spotify", "access_token");
             if (!string.IsNullOrEmpty(token))
             {
-                try { avatarUrl = (await spotify.GetPublicUserAsync(token, target.SpotifyId))?.ImageUrl; }
+                try
+                {
+                    var avatarTask  = spotify.GetPublicUserAsync(token, target.SpotifyId);
+                    var cpTask      = spotify.GetCurrentlyPlayingAsync(token);
+                    var artistsTask = spotify.GetTopArtistsAsync(token);
+                    var tracksTask  = spotify.GetTopTracksAsync(token);
+                    await Task.WhenAll(avatarTask, cpTask, artistsTask, tracksTask);
+
+                    return View(new ProfileViewModel
+                    {
+                        DisplayName      = DisplayName(target),
+                        IsOwnProfile     = false,
+                        AvatarUrl        = avatarTask.Result?.ImageUrl,
+                        CurrentlyPlaying = cpTask.Result,
+                        TopArtists       = artistsTask.Result,
+                        TopTracks        = tracksTask.Result,
+                    });
+                }
                 catch (HttpRequestException) { }
             }
         }
 
         return View(new ProfileViewModel
         {
-            DisplayName = DisplayName(target),
-            IsOwnProfile = false,
-            AvatarUrl = avatarUrl,
+            DisplayName        = DisplayName(target),
+            IsOwnProfile       = false,
+            SpotifyUnavailable = true,
         });
     }
 

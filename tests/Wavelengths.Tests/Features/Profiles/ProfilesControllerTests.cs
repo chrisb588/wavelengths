@@ -354,7 +354,7 @@ public class ProfilesControllerTests
     // =======================================================================
 
     [Fact]
-    public async Task Show_WhenTargetUserExists_ReturnsViewWithLimitedProfile()
+    public async Task Show_WhenTargetUserExists_ReturnsViewWithSpotifyProfile()
     {
         // Arrange
         var userManager = BuildUserManager();
@@ -364,11 +364,14 @@ public class ProfilesControllerTests
 
         userManager.FindByNameAsync("other-user").Returns(targetUser);
         userManager.GetUserAsync(Arg.Any<ClaimsPrincipal>()).Returns(currentUser);
-        userManager.GetAuthenticationTokenAsync(currentUser, "Spotify", "access_token")
-            .Returns("valid-token");
+        userManager.GetAuthenticationTokenAsync(targetUser, "Spotify", "access_token")
+            .Returns("target-token");
 
-        spotify.GetPublicUserAsync("valid-token", "sp-456")
+        spotify.GetPublicUserAsync("target-token", "sp-456")
             .Returns(new SpotifyPublicUser("Other User", "http://avatar.example.com/img.jpg"));
+        spotify.GetCurrentlyPlayingAsync("target-token").Returns((SpotifyCurrentlyPlaying?)null);
+        spotify.GetTopArtistsAsync("target-token").Returns(new List<SpotifyArtist>());
+        spotify.GetTopTracksAsync("target-token").Returns(new List<SpotifyTrack>());
 
         var controller = BuildController(userManager, spotify, currentUserName: "current-user");
 
@@ -394,11 +397,14 @@ public class ProfilesControllerTests
 
         userManager.FindByNameAsync("other-user").Returns(targetUser);
         userManager.GetUserAsync(Arg.Any<ClaimsPrincipal>()).Returns(currentUser);
-        userManager.GetAuthenticationTokenAsync(currentUser, "Spotify", "access_token")
-            .Returns("valid-token");
+        userManager.GetAuthenticationTokenAsync(targetUser, "Spotify", "access_token")
+            .Returns("target-token");
 
-        spotify.GetPublicUserAsync("valid-token", "sp-456")
+        spotify.GetPublicUserAsync("target-token", "sp-456")
             .Returns(new SpotifyPublicUser("Other User", "http://avatar.example.com/photo.jpg"));
+        spotify.GetCurrentlyPlayingAsync("target-token").Returns((SpotifyCurrentlyPlaying?)null);
+        spotify.GetTopArtistsAsync("target-token").Returns(new List<SpotifyArtist>());
+        spotify.GetTopTracksAsync("target-token").Returns(new List<SpotifyTrack>());
 
         var controller = BuildController(userManager, spotify, currentUserName: "current-user");
 

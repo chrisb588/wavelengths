@@ -78,6 +78,7 @@ public class MessageViewModel
     public string SenderId { get; init; } = string.Empty;
     public required string SenderDisplayName { get; init; }
     public required string Content { get; init; }
+    public MessageType Type { get; init; }
     public DateTime CreatedAt { get; init; }
 }
 

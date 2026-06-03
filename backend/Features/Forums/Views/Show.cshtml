@@ -1,4 +1,5 @@
 @model Wavelengths.Features.Forums.ForumDetailViewModel
+@using Wavelengths.Features.Forums
 @{
     ViewData["Title"] = Model.Name;
     var descClass = string.IsNullOrEmpty(Model.Description) ? "mt-2 text-fog hidden" : "mt-2 text-fog";
@@ -112,7 +113,14 @@
             {
                 @foreach (var message in Model.Messages)
                 {
-                    if (message.SenderId == Model.CurrentUserId)
+                    if (message.Type == MessageType.System)
+                    {
+                        @* System event — centered *@
+                        <div class="flex justify-center py-1">
+                            <p class="rounded-full bg-ink-800 px-3 py-1 text-xs text-ink-400">@message.Content</p>
+                        </div>
+                    }
+                    else if (message.SenderId == Model.CurrentUserId)
                     {
                         @* Own message — right aligned *@
                         <div class="flex justify-end">
@@ -224,6 +232,11 @@
         }
     });
 
+    connection.on("SystemMessage", function (data) {
+        appendSystemMessage(data.text);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
+
     connection.onclose(() => {
         statusEl.textContent = "Connection lost. Attempting to reconnect…";
         statusEl.classList.remove("hidden");
@@ -288,6 +301,15 @@
                     <p class="mt-1 text-xs text-ink-400">${escHtml(msg.createdAt)}</p>
                 </div>`;
         }
+        messagesEl.appendChild(div);
+    }
+
+    function appendSystemMessage(text) {
+        const noMessages = messagesEl.querySelector("[data-empty]");
+        if (noMessages) noMessages.remove();
+        const div = document.createElement("div");
+        div.className = "flex justify-center py-1";
+        div.innerHTML = `<p class="rounded-full bg-ink-800 px-3 py-1 text-xs text-ink-400">${escHtml(text)}</p>`;
         messagesEl.appendChild(div);
     }
 
