@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.SignalR;
 using NSubstitute;
 using System.Security.Claims;
 using Wavelengths.Core.Identity;
@@ -35,12 +36,24 @@ public class ForumsJoinInviteTests
         return manager;
     }
 
+    private static IHubContext<ChatHub> BuildHubContext()
+    {
+        var hubContext = Substitute.For<IHubContext<ChatHub>>();
+        var clients = Substitute.For<IHubClients>();
+        var clientProxy = Substitute.For<IClientProxy>();
+        clients.Group(Arg.Any<string>()).Returns(clientProxy);
+        hubContext.Clients.Returns(clients);
+        return hubContext;
+    }
+
     private static ForumsController BuildController(
         Wavelengths.Core.Data.AppDbContext db,
         string userId = "user-1",
-        UserManager<ApplicationUser>? userManager = null)
+        UserManager<ApplicationUser>? userManager = null,
+        IHubContext<ChatHub>? hubContext = null)
     {
         userManager ??= BuildUserManager(userId);
+        hubContext ??= BuildHubContext();
 
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, userId)], "TestAuth");
@@ -55,7 +68,7 @@ public class ForumsJoinInviteTests
         tempDataProvider.LoadTempData(Arg.Any<HttpContext>()).Returns(new Dictionary<string, object?>());
         var tempData = new TempDataDictionary(new DefaultHttpContext(), tempDataProvider);
 
-        var controller = new ForumsController(db, userManager)
+        var controller = new ForumsController(db, userManager, hubContext)
         {
             ControllerContext = new ControllerContext
             {

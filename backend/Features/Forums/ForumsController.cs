@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Wavelengths.Core.Data;
 using Wavelengths.Core.Identity;
@@ -10,7 +11,8 @@ namespace Wavelengths.Features.Forums;
 [Authorize]
 public class ForumsController(
     AppDbContext db,
-    UserManager<ApplicationUser> userManager) : Controller
+    UserManager<ApplicationUser> userManager,
+    IHubContext<ChatHub> hubContext) : Controller
 {
     // GET /Forums — forums the current user has joined or owns
     public async Task<IActionResult> Index()
@@ -191,6 +193,16 @@ public class ForumsController(
         });
         await db.SaveChangesAsync();
 
+        var approvedUser = await userManager.FindByIdAsync(request.UserId);
+        var approvedDisplayName = approvedUser?.DisplayName ?? approvedUser?.UserName ?? "Unknown";
+        await hubContext.Clients.Group($"forum-{request.ForumId}").SendAsync("MemberJoined", new
+        {
+            forumId = request.ForumId,
+            userId = request.UserId,
+            displayName = approvedDisplayName,
+            memberCount = request.Forum.Members.Count + 1,
+        });
+
         return RedirectToAction(nameof(PendingRequests), new { id = request.ForumId });
     }
 
@@ -356,6 +368,16 @@ public class ForumsController(
         });
         await db.SaveChangesAsync();
 
+        var joiningUser = await userManager.FindByIdAsync(userId);
+        var joiningDisplayName = joiningUser?.DisplayName ?? joiningUser?.UserName ?? "Unknown";
+        await hubContext.Clients.Group($"forum-{invite.ForumId}").SendAsync("MemberJoined", new
+        {
+            forumId = invite.ForumId,
+            userId,
+            displayName = joiningDisplayName,
+            memberCount = invite.Forum.Members.Count + 1,
+        });
+
         return RedirectToAction(nameof(Show), new { id = invite.ForumId });
     }
 
@@ -415,8 +437,20 @@ public class ForumsController(
 
         if (member is not null)
         {
+            var removedUser = await userManager.FindByIdAsync(userId);
+            var removedDisplayName = removedUser?.DisplayName ?? removedUser?.UserName ?? "Unknown";
+            var newMemberCount = forum.Members.Count - 1;
+
             db.ForumMembers.Remove(member);
             await db.SaveChangesAsync();
+
+            await hubContext.Clients.Group($"forum-{forumId}").SendAsync("MemberRemoved", new
+            {
+                forumId,
+                removedUserId = userId,
+                displayName = removedDisplayName,
+                memberCount = newMemberCount,
+            });
         }
 
         return RedirectToAction(nameof(Members), new { id = forumId });
@@ -485,7 +519,11 @@ public class ForumsController(
         if (forum is null) return NotFound();
 
         var userId = userManager.GetUserId(User)!;
-        if (!forum.Members.Any(m => m.UserId == userId)) return Forbid();
+        if (!forum.Members.Any(m => m.UserId == userId))
+        {
+            TempData["Error"] = "You are not a member of that forum.";
+            return RedirectToAction(nameof(Index));
+        }
 
         var isOwner = forum.OwnerId == userId;
         var pendingCount = isOwner
@@ -584,6 +622,24 @@ public class ForumsController(
         }
 
         await db.SaveChangesAsync();
+
+        var genreNames = vm.SelectedGenreIds.Count > 0
+            ? await db.Genres
+                .Where(g => vm.SelectedGenreIds.Contains(g.Id))
+                .Select(g => g.Name)
+                .ToListAsync()
+            : (List<string>)[];
+
+        await hubContext.Clients.Group($"forum-{id}").SendAsync("ForumUpdated", new
+        {
+            forumId = id,
+            name = forum.Name,
+            description = forum.Description,
+            memberCount = forum.Members.Count,
+            maxCapacity = forum.MaxCapacity,
+            genres = genreNames,
+        });
+
         return RedirectToAction(nameof(Show), new { id = forum.Id });
     }
 
@@ -608,6 +664,47 @@ public class ForumsController(
 
         db.Forums.Remove(forum);
         await db.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
+    }
+
+    // POST /Forums/LeaveForum/{id}
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> LeaveForum(int id)
+    {
+        var userId = userManager.GetUserId(User)!;
+
+        var forum = await db.Forums
+            .Include(f => f.Members)
+            .FirstOrDefaultAsync(f => f.Id == id);
+
+        if (forum is null) return NotFound();
+
+        if (forum.OwnerId == userId)
+        {
+            TempData["Error"] = "You cannot leave a forum you own. Delete it instead.";
+            return RedirectToAction(nameof(Show), new { id });
+        }
+
+        var member = forum.Members.FirstOrDefault(m => m.UserId == userId);
+        if (member is null)
+            return RedirectToAction(nameof(Index));
+
+        var user = await userManager.FindByIdAsync(userId);
+        var displayName = user?.DisplayName ?? user?.UserName ?? "Unknown";
+        var newMemberCount = forum.Members.Count - 1;
+
+        db.ForumMembers.Remove(member);
+        await db.SaveChangesAsync();
+
+        await hubContext.Clients.Group($"forum-{id}").SendAsync("MemberLeft", new
+        {
+            forumId = id,
+            userId,
+            displayName,
+            memberCount = newMemberCount,
+        });
+
+        TempData["Success"] = $"You have left \"{forum.Name}\".";
         return RedirectToAction(nameof(Index));
     }
 

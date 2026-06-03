@@ -1,7 +1,25 @@
 @model Wavelengths.Features.Forums.ForumDetailViewModel
 @{
     ViewData["Title"] = Model.Name;
+    var descClass = string.IsNullOrEmpty(Model.Description) ? "mt-2 text-fog hidden" : "mt-2 text-fog";
+    var genreClass = Model.GenreNames.Count > 0 ? "mt-4 flex flex-wrap gap-2" : "mt-4 flex flex-wrap gap-2 hidden";
 }
+
+@* Removed-from-forum overlay *@
+<div id="removed-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-950/90 backdrop-blur-sm">
+    <div class="mx-6 max-w-sm rounded-2xl border border-ink-700 bg-ink-900 p-8 text-center shadow-teal">
+        <p class="text-lg font-bold tracking-tight text-paper">You've been removed</p>
+        <p class="mt-2 text-fog">You are no longer a member of this forum.</p>
+        <p class="mt-1 text-sm text-ink-400">Redirecting to your forums in a moment…</p>
+        <a href="/Forums"
+           class="mt-6 inline-block rounded-xl bg-flame-500 px-6 py-3 font-semibold text-ink-950 shadow-flame transition hover:bg-flame-400 active:bg-flame-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-400">
+            Go to My Forums
+        </a>
+    </div>
+</div>
+
+@* Toast notifications *@
+<div id="toast-container" class="fixed bottom-6 right-6 z-40 flex max-w-xs flex-col gap-2"></div>
 
 <section class="mx-auto max-w-3xl px-6 py-12">
 
@@ -22,7 +40,7 @@
         <div class="flex items-start justify-between gap-4">
             <div>
                 <p class="text-sm font-semibold uppercase tracking-widest text-teal-500">Forum</p>
-                <h1 class="mt-1 text-3xl font-bold tracking-tight text-paper">@Model.Name</h1>
+                <h1 id="forum-name" class="mt-1 text-3xl font-bold tracking-tight text-paper">@Model.Name</h1>
             </div>
             @if (Model.IsOwner)
             {
@@ -41,24 +59,18 @@
             }
         </div>
 
-        @if (!string.IsNullOrEmpty(Model.Description))
-        {
-            <p class="mt-2 text-fog">@Model.Description</p>
-        }
+        <p id="forum-description" class="@descClass">@Model.Description</p>
 
-        @if (Model.GenreNames.Count > 0)
-        {
-            <div class="mt-4 flex flex-wrap gap-2">
-                @foreach (var genre in Model.GenreNames)
-                {
-                    <span class="rounded-full bg-ink-800 px-3 py-1 text-xs text-mint-200">@genre</span>
-                }
-            </div>
-        }
+        <div id="genre-list" class="@genreClass">
+            @foreach (var genre in Model.GenreNames)
+            {
+                <span class="rounded-full bg-ink-800 px-3 py-1 text-xs text-mint-200">@genre</span>
+            }
+        </div>
 
         <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
             <p class="text-sm text-ink-400">
-                @Model.MemberCount / @Model.MaxCapacity members &middot; Created @Model.CreatedAt.ToString("MMM d, yyyy")
+                <span id="member-count">@Model.MemberCount</span> / <span id="max-capacity">@Model.MaxCapacity</span> members &middot; Created @Model.CreatedAt.ToString("MMM d, yyyy")
             </p>
             <div class="flex items-center gap-4 text-sm">
                 <a asp-action="Members" asp-route-id="@Model.Id"
@@ -71,6 +83,17 @@
                        class="@(Model.PendingRequestCount > 0 ? "font-medium text-teal-500 hover:text-teal-400" : "text-ink-400 hover:text-fog") transition">
                         Requests@(Model.PendingRequestCount > 0 ? $" ({Model.PendingRequestCount})" : "")
                     </a>
+                }
+                else
+                {
+                    <form asp-action="LeaveForum" asp-route-id="@Model.Id" method="post" class="inline-flex items-center">
+                        @Html.AntiForgeryToken()
+                        <button type="submit"
+                                class="text-flame-500/70 transition hover:text-flame-400"
+                                onclick="return confirm('Leave this forum?')">
+                            Leave forum
+                        </button>
+                    </form>
                 }
             </div>
         </div>
@@ -159,6 +182,48 @@
         messagesEl.scrollTop = messagesEl.scrollHeight;
     });
 
+    connection.on("ForumUpdated", function (data) {
+        document.getElementById('forum-name').textContent = data.name;
+        const descEl = document.getElementById('forum-description');
+        descEl.textContent = data.description || '';
+        descEl.classList.toggle('hidden', !data.description);
+        document.getElementById('member-count').textContent = data.memberCount;
+        document.getElementById('max-capacity').textContent = data.maxCapacity;
+        const genreList = document.getElementById('genre-list');
+        if (data.genres && data.genres.length > 0) {
+            genreList.innerHTML = data.genres
+                .map(g => `<span class="rounded-full bg-ink-800 px-3 py-1 text-xs text-mint-200">${escHtml(g)}</span>`)
+                .join('');
+            genreList.classList.remove('hidden');
+        } else {
+            genreList.innerHTML = '';
+            genreList.classList.add('hidden');
+        }
+        showToast('Forum details were updated.');
+    });
+
+    connection.on("MemberJoined", function (data) {
+        document.getElementById('member-count').textContent = data.memberCount;
+        showToast(`${escHtml(data.displayName)} joined the forum.`);
+    });
+
+    connection.on("MemberLeft", function (data) {
+        document.getElementById('member-count').textContent = data.memberCount;
+        showToast(`${escHtml(data.displayName)} left the forum.`);
+    });
+
+    connection.on("MemberRemoved", function (data) {
+        if (data.removedUserId === currentUserId) {
+            const overlay = document.getElementById('removed-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            setTimeout(() => { window.location.href = '/Forums'; }, 5000);
+        } else {
+            document.getElementById('member-count').textContent = data.memberCount;
+            showToast(`${escHtml(data.displayName)} was removed from the forum.`);
+        }
+    });
+
     connection.onclose(() => {
         statusEl.textContent = "Connection lost. Attempting to reconnect…";
         statusEl.classList.remove("hidden");
@@ -224,6 +289,18 @@
                 </div>`;
         }
         messagesEl.appendChild(div);
+    }
+
+    function showToast(message) {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'rounded-xl border border-ink-700 bg-ink-800 px-4 py-3 text-sm text-fog shadow-lg transition-opacity duration-300';
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+            el.style.opacity = '0';
+            setTimeout(() => el.remove(), 300);
+        }, 4000);
     }
 
     function escHtml(str) {

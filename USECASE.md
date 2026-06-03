@@ -247,6 +247,21 @@
 
 ---
 
+## UC-19: Leave a Forum
+
+- **Actors:** User (non-owner member)
+- **Goal:** Let a member voluntarily leave a forum they have joined.
+- **Preconditions:** The user is signed in and is a non-owner member of the forum.
+- **Main Flow:**
+  1. The user opens the forum.
+  2. The user clicks "Leave forum" and confirms.
+  3. The app removes the user from the forum.
+  4. The app returns the user to their forums list.
+- **Exceptions:**
+  - The owner tries to leave, so the app rejects the action (delete the forum instead).
+
+---
+
 ## UC-15: Request to Join a Forum
 - **Actors:** User, forum owner
 - **Goal:** Let the user ask to join a forum found while browsing.

@@ -21,6 +21,13 @@
         </div>
     </div>
 
+    @if (TempData["Success"] is string success)
+    {
+        <div class="mb-6 rounded-xl border border-teal-500/40 bg-teal-500/10 px-4 py-3 text-sm text-teal-400">
+            @success
+        </div>
+    }
+
     @if (TempData["Error"] is string error)
     {
         <div class="mb-6 rounded-xl border border-flame-500/40 bg-flame-500/10 px-4 py-3 text-sm text-flame-400">

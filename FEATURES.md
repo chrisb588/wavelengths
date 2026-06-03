@@ -14,6 +14,7 @@
 - Forum owners can edit the forum's name, description, max capacity, and genre tags.
 - Forum owners can delete a forum only when they are the sole member.
 - Forum owners can remove any non-owner member from the forum.
+- Non-owner members can leave a forum at any time.
 
 ## Joining Forums
 - Users can browse for forums by name or genre.

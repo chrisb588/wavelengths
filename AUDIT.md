@@ -3,14 +3,14 @@
 > Running record of what has been built, what changed, and what remains.
 > Maintained via the `audit-changes` skill. Read this first to catch up.
 
-**Last updated:** 2026-06-02
+**Last updated:** 2026-06-02 (session 2)
 
 ## Status at a glance
 
 | Feature area              | Status      | Notes                                                   |
 |---------------------------|-------------|---------------------------------------------------------|
 | Accounts & Authentication | Done        | UC-01 sign in, UC-02 sign out, basic profile            |
-| Chat Forums               | In progress | UC-03–05, UC-14, UC-16–18 done; messenger chat; Sharing Music remains |
+| Chat Forums               | In progress | UC-03–05, UC-14, UC-16–19 done; real-time forum events; Sharing Music remains |
 | Joining Forums            | Done        | UC-14 browse/filter, UC-15 join request + approval     |
 | Inviting People           | Done        | UC-06 invite link, UC-07 join via invite, UC-08 members |
 | Sharing Music in Chat     | Not started |                                                         |
@@ -19,6 +19,46 @@
 ## Completed
 
 _Reverse-chronological. Newest entries at the top of each feature area._
+
+### Chat Forums — real-time forum events, leave forum, removed-member redirect
+
+**Real-time forum events in chat UI, UC-19 leave forum, removed-member redirect fix** _(2026-06-02)_
+
+- **What:** Three related improvements to the forum/chat experience.
+  1. *Removed-member redirect* — `Show` no longer returns `Forbid()` (which caused a 404)
+     when a non-member navigates to a forum. It now redirects to the My Forums page with a
+     `TempData["Error"]` message. Additionally, when the owner removes a member who is
+     currently viewing the chat, a `MemberRemoved` SignalR event is broadcast to the group;
+     the removed user's client shows a full-screen overlay ("You've been removed") and
+     auto-redirects to `/Forums` after 5 seconds.
+  2. *Real-time forum events in chat UI* — The chat page now handles four new SignalR
+     events pushed from the server: `ForumUpdated` (triggered by a successful Edit POST —
+     updates the forum name, description, member count, max capacity, and genre tags in the
+     header live), `MemberJoined` (triggered by a successful invite join or approved join
+     request), `MemberLeft` (triggered by a voluntary leave), and `MemberRemoved`
+     (triggered by an owner removal). Non-affected clients see a brief toast notification;
+     the removed user sees the overlay. DOM elements that change live have stable `id`
+     attributes.
+  3. *Leave forum (UC-19)* — Non-owner members can now leave a forum via
+     `POST /Forums/LeaveForum/{id}` (confirmed with a browser `confirm()` dialog). Owner
+     cannot leave (redirected with error). On success the user is redirected to My Forums
+     with a `TempData["Success"]` message (teal banner). My Forums now displays both
+     success and error banners.
+- **Use cases:** UC-04 (non-member redirect), UC-05 (real-time events), UC-16 (forum-edit
+  broadcast), UC-18 (removal broadcast + client-side redirect), UC-19 (leave forum).
+- **Key files:** `backend/Features/Forums/ForumsController.cs` (`Show`, `Edit` POST,
+  `JoinPost`, `ApproveRequest`, `RemoveMember`, new `LeaveForum`),
+  `backend/Features/Forums/Views/Show.cshtml` (removed overlay, toast container, 4 new
+  SignalR event handlers, Leave button, element IDs for live updates),
+  `backend/Features/Forums/Views/Index.cshtml` (success banner),
+  `USECASE.md` (UC-19 added).
+- **Tests:** 16 new tests across `ForumLeaveTests.cs` and `ForumSignalRBroadcastTests.cs`;
+  updated `ForumsControllerTests.cs` and `ForumsJoinInviteTests.cs` to pass `IHubContext`
+  and fix the stale `Show_WhenUserIsNotMember_ReturnsForbid` assertion. All 66 forum
+  tests pass (98 total).
+- **Commits:** uncommitted.
+
+---
 
 ### Chat Forums & Inviting People — fixes and enhancements
 
@@ -231,6 +271,8 @@ _Seeded from FEATURES.md; tick items as they ship._
   - [x] Delete forum (owner only, sole member) — UC-17
   - [x] Browse/filter forums by name or genre — UC-14
   - [x] Remove member from forum — UC-18
+  - [x] Leave forum (non-owner) — UC-19
+  - [x] Real-time forum-change events in chat UI (ForumUpdated, MemberJoined, MemberLeft, MemberRemoved) — UC-05/UC-16/UC-07/UC-18
 - [x] Joining Forums
   - [x] Request to join a forum — UC-15
 - [x] Inviting People
@@ -250,8 +292,8 @@ _Seeded from FEATURES.md; tick items as they ship._
 - **Existing sessions won't have a stored access token** — users signed in before
   `368f207` must sign out and back in before their profile page can fetch live
   Spotify data.
-- Chat Forums has no automated tests for UC-03/04/05/16/17 (create, view, messaging,
-  edit, delete); the join/invite tests (UC-14/15/06/07/08) are covered. Consider
-  backfilling before marking Chat Forums Done.
+- Chat Forums still lacks automated tests for UC-03/17 (create, delete) and for the
+  ChatHub `SendMessage` path. UC-04, UC-05 (SignalR broadcasts), UC-16, UC-18, UC-19
+  now have unit tests. Consider backfilling UC-03/17 before marking Chat Forums Done.
 - Invite links never expire by default (`ExpiresAt = null`); expiry UI is not exposed.
   If time-limited invites are needed, that's a future enhancement.

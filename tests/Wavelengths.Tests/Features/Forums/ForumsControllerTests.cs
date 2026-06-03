@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.SignalR;
 using NSubstitute;
+using System.Security.Claims;
 using Wavelengths.Core.Identity;
 using Wavelengths.Features.Forums;
 using Wavelengths.Tests.Infrastructure;
-using System.Security.Claims;
 
 namespace Wavelengths.Tests.Features.Forums;
 
@@ -32,18 +33,30 @@ public class ForumsControllerTests
         return manager;
     }
 
+    private static IHubContext<ChatHub> BuildHubContext()
+    {
+        var hubContext = Substitute.For<IHubContext<ChatHub>>();
+        var clients = Substitute.For<IHubClients>();
+        var clientProxy = Substitute.For<IClientProxy>();
+        clients.Group(Arg.Any<string>()).Returns(clientProxy);
+        hubContext.Clients.Returns(clients);
+        return hubContext;
+    }
+
     private static ForumsController BuildController(
         Wavelengths.Core.Data.AppDbContext db,
         UserManager<ApplicationUser>? userManager = null,
-        string userId = "user-1")
+        string userId = "user-1",
+        IHubContext<ChatHub>? hubContext = null)
     {
         userManager ??= BuildUserManager(userId);
+        hubContext ??= BuildHubContext();
 
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, userId)], "TestAuth");
         var principal = new ClaimsPrincipal(identity);
 
-        var controller = new ForumsController(db, userManager)
+        var controller = new ForumsController(db, userManager, hubContext)
         {
             ControllerContext = new ControllerContext
             {
@@ -296,7 +309,7 @@ public class ForumsControllerTests
     }
 
     [Fact]
-    public async Task Show_WhenUserIsNotMember_ReturnsForbid()
+    public async Task Show_WhenUserIsNotMember_RedirectsToIndexWithError()
     {
         using var database = new SqliteInMemoryDatabase();
 
@@ -329,11 +342,19 @@ public class ForumsControllerTests
 
         // Act as "outsider" who is not a member
         using var act = database.CreateContext();
+
+        var tempDataProvider = Substitute.For<ITempDataProvider>();
+        tempDataProvider.LoadTempData(Arg.Any<HttpContext>()).Returns(new Dictionary<string, object?>());
+        var tempData = new TempDataDictionary(new DefaultHttpContext(), tempDataProvider);
+
         var controller = BuildController(act, userId: "outsider-1");
+        controller.TempData = tempData;
 
         var result = await controller.Show(forumId);
 
-        Assert.IsType<ForbidResult>(result);
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(ForumsController.Index), redirect.ActionName);
+        Assert.Equal("You are not a member of that forum.", controller.TempData["Error"]);
     }
 
     [Fact]
