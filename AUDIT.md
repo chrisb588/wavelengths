@@ -3,14 +3,14 @@
 > Running record of what has been built, what changed, and what remains.
 > Maintained via the `audit-changes` skill. Read this first to catch up.
 
-**Last updated:** 2026-06-03 (music sharing)
+**Last updated:** 2026-06-03
 
 ## Status at a glance
 
 | Feature area              | Status      | Notes                                                   |
 |---------------------------|-------------|---------------------------------------------------------|
 | Accounts & Authentication | Done        | UC-01 sign in, UC-02 sign out, basic profile            |
-| Chat Forums               | In progress | UC-03–05, UC-14, UC-16–19 done; UC-03/17 lack unit tests |
+| Chat Forums               | Done        | UC-03–05, UC-14, UC-16–19; all use cases tested         |
 | Joining Forums            | Done        | UC-14 browse/filter, UC-15 join request + approval     |
 | Inviting People           | Done        | UC-06 invite link, UC-07 join via invite, UC-08 members |
 | Sharing Music in Chat     | Done        | UC-09 search, UC-10 post song, UC-11 embedded player   |
@@ -19,6 +19,27 @@
 ## Completed
 
 _Reverse-chronological. Newest entries at the top of each feature area._
+
+### Chat Forums — backfill unit tests for UC-03, UC-17, ChatHub.SendMessage
+
+**Unit tests for forum create, delete, and text messaging** _(2026-06-03)_
+
+- **What:** Added unit tests covering the three previously untested Chat Forums paths.
+  UC-03 (create forum): GET returns view with genres; POST with valid data creates the
+  forum and owner `ForumMember`, attaches `ForumGenre` rows, and redirects to Show;
+  validation rejects empty name, missing capacity, and capacity > 50.
+  UC-17 (delete forum): owner with no other members deletes and redirects to Index;
+  blocked when other members are present; non-owner gets Forbid; missing forum returns NotFound.
+  UC-05 / `ChatHub.SendMessage`: saves `Message` with correct fields; broadcasts
+  `ReceiveMessage` to the forum SignalR group; empty/whitespace content is dropped;
+  non-members cannot send.
+- **Use cases:** UC-03, UC-05 (SendMessage), UC-17.
+- **Key files:**
+  `tests/Wavelengths.Tests/Features/Forums/ForumCreateDeleteTests.cs` (new — 10 tests),
+  `tests/Wavelengths.Tests/Features/Forums/ChatHubSendMessageTests.cs` (new — 4 tests).
+- **Tests:** 14 new tests; all 131 pass.
+
+---
 
 ### Sharing Music in Chat
 
@@ -339,7 +360,7 @@ _Reverse-chronological. Newest entries at the top of each feature area._
 _Seeded from FEATURES.md; tick items as they ship._
 
 - [x] Accounts & Authentication — sign in, basic profile storage, sign out
-- [ ] Chat Forums
+- [x] Chat Forums
   - [x] Create forum (name, description, max capacity up to 50, genre tags) — UC-03
   - [x] Open forum & view messages — UC-04
   - [x] Real-time messaging via SignalR — UC-05
@@ -370,8 +391,6 @@ _Seeded from FEATURES.md; tick items as they ship._
   can fetch live Spotify data. Viewing another user's profile also requires that
   the target user has a stored token (i.e., has signed in at least once since
   token persistence was added).
-- Chat Forums still lacks automated tests for UC-03/17 (create, delete) and for the
-  ChatHub `SendMessage` path. UC-04, UC-05 (SignalR broadcasts), UC-16, UC-18, UC-19
-  now have unit tests. Consider backfilling UC-03/17 before marking Chat Forums Done.
+- ~~Chat Forums lacked unit tests for UC-03/17 and ChatHub.SendMessage — resolved 2026-06-03.~~
 - Invite links never expire by default (`ExpiresAt = null`); expiry UI is not exposed.
   If time-limited invites are needed, that's a future enhancement.
