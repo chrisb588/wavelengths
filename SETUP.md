@@ -70,12 +70,17 @@ cd ..
 
 ## 6. Create the database
 
-The app uses SQLite. Apply the migrations to create `backend/app.db`:
+Locally the app uses SQLite and **creates `backend/app.db` automatically on first
+run** (the schema is built from the EF model at startup) — no migration command is
+needed. Just run the app in the next step.
 
-```bash
-cd backend
-dotnet ef database update
-```
+> If you have an `app.db` from an older version of the project, delete it first so
+> the current schema (including the Data Protection keys table) is created cleanly:
+> `rm backend/app.db`.
+
+The migrations under `backend/Core/Data/Migrations/` target **PostgreSQL** and are
+applied automatically in production (see [Deployment](#deployment)); they are not
+used by local SQLite.
 
 ## 7. Run the app
 
@@ -128,10 +133,40 @@ cd frontend && npm run watch:css
 cd backend && dotnet watch
 ```
 
+## Deployment
+
+The app deploys to **Render** (Docker web service) with a **Neon** PostgreSQL
+database. Local dev stays on SQLite; production uses PostgreSQL — the provider is
+chosen at runtime by the `Database:Provider` config key (default SQLite). On
+startup the app applies PostgreSQL migrations in production and builds the SQLite
+schema locally, so there is no manual database step in either environment.
+
+Repo artifacts: `Dockerfile`, `.dockerignore`, and `render.yaml` (a Render
+Blueprint) all live at the repository root.
+
+### One-time steps
+
+1. **Neon database** — sign up at https://neon.tech, create a project, and copy the
+   connection string from **Connection Details** with the snippet set to **.NET**
+   (use the *pooled* string). It looks like:
+   `Host=ep-xxx.region.aws.neon.tech;Database=neondb;Username=neondb_owner;Password=...;SSL Mode=Require;Trust Server Certificate=true`
+2. **Render service** — push this repo to GitHub, then in https://render.com choose
+   **New → Blueprint** and select the repo (Render reads `render.yaml`). In the
+   service's **Environment**, set the secret values:
+   - `ConnectionStrings__DefaultConnection` = the Neon .NET connection string
+   - `Spotify__ClientId` and `Spotify__ClientSecret` (omit to deploy without Spotify)
+3. **Deploy.** On first boot the app runs the PostgreSQL migrations against Neon
+   (creating tables, seeding genres, and the Data Protection keys table). The site
+   is served at `https://<service-name>.onrender.com`.
+4. **Spotify redirect URI** — in the Spotify Developer Dashboard, add
+   `https://<service-name>.onrender.com/signin-spotify` to the app's Redirect URIs.
+
+> **Free-tier note:** a free Render web service spins down after ~15 minutes of
+> inactivity, so the first request after idle takes ~1 minute (cold start). Render's
+> own free PostgreSQL expires after 30 days, which is why the database lives on Neon
+> (whose free tier does not expire).
+
 ## Notes
 
 - The SQLite database file (`*.db`) and the generated `site.css` are git-ignored.
-  Re-run steps 4 and 6 after a fresh clone.
-- To swap to PostgreSQL later, change the provider in `Program.cs` and the
-  connection string in `appsettings.json`; the rest of the data layer is
-  unchanged.
+  Re-run step 4 after a fresh clone; the database is created automatically (step 6).

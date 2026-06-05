@@ -1,0 +1,23 @@
+# Build outputs
+**/bin/
+**/obj/
+
+# Node deps (reinstalled in the image)
+**/node_modules/
+
+# Local SQLite databases — never ship these
+*.db
+*.db-shm
+*.db-wal
+
+# Tests are not needed in the runtime image
+tests/
+
+# Git and editor cruft
+.git/
+.gitignore
+**/.vs/
+**/*.user
+
+# Docs and plans
+*.md

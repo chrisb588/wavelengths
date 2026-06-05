@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Wavelengths.Core.Identity;
@@ -8,7 +9,12 @@ namespace Wavelengths.Core.Data;
 // Single application DbContext. Identity tables come from the base class.
 // Feature entities (forums, messages, memberships, etc.) get added as
 // DbSets here as each feature is built.
-public class AppDbContext : IdentityDbContext<ApplicationUser>
+//
+// Implements IDataProtectionKeyContext so Data Protection keys (which sign auth
+// cookies, antiforgery tokens, and OAuth correlation) persist in the database
+// rather than on the host's ephemeral filesystem — without this, every container
+// restart or redeploy in production would log everyone out.
+public class AppDbContext : IdentityDbContext<ApplicationUser>, IDataProtectionKeyContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
@@ -23,6 +29,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SharedSong> SharedSongs => Set<SharedSong>();
     public DbSet<Invite> Invites => Set<Invite>();
     public DbSet<JoinRequest> JoinRequests => Set<JoinRequest>();
+
+    // Backing store for ASP.NET Core Data Protection keys (IDataProtectionKeyContext).
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

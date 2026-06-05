@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +9,12 @@ using Wavelengths.Core.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Hosting platforms (Render, etc.) inject the listen port via PORT and require
+// binding to 0.0.0.0. Locally PORT is unset, so launchSettings ports apply.
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrEmpty(port))
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+
 // MVC with feature-first view discovery (see FeatureViewLocationExpander).
 builder.Services.AddControllersWithViews();
 builder.Services.Configure<RazorViewEngineOptions>(options =>
@@ -14,9 +22,32 @@ builder.Services.Configure<RazorViewEngineOptions>(options =>
     options.ViewLocationExpanders.Add(new FeatureViewLocationExpander());
 });
 
-// EF Core + SQLite.
+// EF Core. Provider is chosen by config: production sets Database:Provider=Postgres
+// (and a Neon connection string); local dev/tests default to SQLite for zero setup.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var useNpgsql = string.Equals(
+    builder.Configuration["Database:Provider"], "Postgres", StringComparison.OrdinalIgnoreCase);
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+{
+    if (useNpgsql)
+        options.UseNpgsql(connectionString);
+    else
+        options.UseSqlite(connectionString);
+});
+
+// Persist Data Protection keys in the database so auth cookies / antiforgery /
+// OAuth correlation survive container restarts and redeploys (see AppDbContext).
+builder.Services.AddDataProtection().PersistKeysToDbContext<AppDbContext>();
+
+// Behind a TLS-terminating proxy (Render) the original scheme arrives via
+// X-Forwarded-Proto; honour it so HTTPS redirection, secure cookies, and OAuth
+// callbacks see https. Only the single platform proxy is in front of us.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 // ASP.NET Core Identity (cookie-based) backed by EF Core.
 builder.Services
@@ -83,13 +114,33 @@ if (!string.IsNullOrWhiteSpace(spotifyClientId) && !string.IsNullOrWhiteSpace(sp
 
 var app = builder.Build();
 
-if (!app.Environment.IsDevelopment())
+// Apply the schema on startup: migrations for PostgreSQL (production), or build
+// from the model for SQLite (local dev — no separate migration step needed).
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (db.Database.IsNpgsql())
+        db.Database.Migrate();
+    else
+        db.Database.EnsureCreated();
+}
+
+// Must run before auth so the forwarded scheme is applied.
+app.UseForwardedHeaders();
+
+if (app.Environment.IsDevelopment())
+{
+    // Locally there is no TLS-terminating proxy, so redirect HTTP -> the dev HTTPS
+    // port ourselves. In production the platform edge (Render) already enforces
+    // HTTPS, and an in-container redirect would wrongly target the dev port and
+    // could trip plain-HTTP health checks — so we rely on the edge + HSTS instead.
+    app.UseHttpsRedirection();
+}
+else
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
-
-app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 

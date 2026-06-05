@@ -1,0 +1,21 @@
+# Render Blueprint. Import via Render dashboard: New -> Blueprint -> pick this repo.
+# The secret values (DB connection string, Spotify credentials) are set in the
+# dashboard, not committed here.
+services:
+  - type: web
+    name: wavelengths
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: Database__Provider
+        value: Postgres
+      # Neon PostgreSQL connection string (.NET/Npgsql keyword format).
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      # Spotify OAuth — leave unset to deploy without Spotify login.
+      - key: Spotify__ClientId
+        sync: false
+      - key: Spotify__ClientSecret
+        sync: false
