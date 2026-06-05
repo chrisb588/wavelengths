@@ -30,10 +30,44 @@ var useNpgsql = string.Equals(
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
     if (useNpgsql)
-        options.UseNpgsql(connectionString);
+        options.UseNpgsql(NormalizePostgresConnectionString(connectionString));
     else
         options.UseSqlite(connectionString);
 });
+
+// Neon (and most hosted Postgres) hand out a libpq URI
+// (postgresql://user:pass@host/db?sslmode=require), but Npgsql only accepts the
+// keyword format (Host=...;Username=...). Convert a URI to keywords; pass any
+// already-keyword string through untouched.
+static string? NormalizePostgresConnectionString(string? raw)
+{
+    if (string.IsNullOrWhiteSpace(raw)
+        || !(raw.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+            || raw.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)))
+        return raw;
+
+    var uri = new Uri(raw);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var b = new Npgsql.NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : null,
+    };
+
+    // Carry over query params (e.g. sslmode); skip ones Npgsql doesn't know
+    // (e.g. Neon's channel_binding), which would otherwise throw.
+    foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+    {
+        var kv = pair.Split('=', 2);
+        try { b[Uri.UnescapeDataString(kv[0])] = kv.Length > 1 ? Uri.UnescapeDataString(kv[1]) : ""; }
+        catch (ArgumentException) { }
+    }
+
+    return b.ConnectionString;
+}
 
 // Persist Data Protection keys in the database so auth cookies / antiforgery /
 // OAuth correlation survive container restarts and redeploys (see AppDbContext).
