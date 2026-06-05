@@ -9,9 +9,8 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /
     envVars:
-      - key: Database__Provider
-        value: Postgres
-      # Neon PostgreSQL connection string (.NET/Npgsql keyword format).
+      # Neon PostgreSQL connection string — paste the URI from the Neon dashboard.
+      # Provider (Npgsql vs SQLite) is inferred automatically from the string prefix.
       - key: ConnectionStrings__DefaultConnection
         sync: false
       # Spotify OAuth — leave unset to deploy without Spotify login.

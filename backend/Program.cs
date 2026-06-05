@@ -22,11 +22,13 @@ builder.Services.Configure<RazorViewEngineOptions>(options =>
     options.ViewLocationExpanders.Add(new FeatureViewLocationExpander());
 });
 
-// EF Core. Provider is chosen by config: production sets Database:Provider=Postgres
-// (and a Neon connection string); local dev/tests default to SQLite for zero setup.
+// EF Core. Provider is inferred from the connection string: a postgres:// or
+// postgresql:// URI uses Npgsql (production/Neon); anything else uses SQLite (local dev).
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-var useNpgsql = string.Equals(
-    builder.Configuration["Database:Provider"], "Postgres", StringComparison.OrdinalIgnoreCase);
+var useNpgsql = connectionString != null
+    && (connectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+        || connectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)
+        || connectionString.StartsWith("Host=", StringComparison.OrdinalIgnoreCase));
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
     if (useNpgsql)
